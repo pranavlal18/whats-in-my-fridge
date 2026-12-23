@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronLeft, Clock, Flame, Gauge, Heart, Plus, ShoppingBasket, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Check, ChevronLeft, Clock, Flame, Gauge, Heart, Lightbulb, Plus, ShoppingBasket, Users, UtensilsCrossed } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { Divider } from '@/components/ui/Divider';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Stepper } from '@/components/ui/Stepper';
 import { CATEGORY_META } from '@/adapters/inventoryAdapter';
 import { CATEGORY_ICONS } from '@/features/inventory/categoryIcons';
@@ -37,6 +38,7 @@ export default function RecipeDetailsScreen() {
   const addNotification = useAppStore((s) => s.addNotification);
 
   const [servings, setServings] = useState(recipe?.servings ?? 2);
+  const [tab, setTab] = useState<'ingredients' | 'steps' | 'tips'>('ingredients');
 
   const inventoryNames = useMemo(() => inventory.map((i) => i.name), [inventory]);
   const match = useMemo(() => (recipe ? matchRecipe(recipe, inventoryNames) : null), [recipe, inventoryNames]);
@@ -151,6 +153,17 @@ export default function RecipeDetailsScreen() {
             {stat(<Gauge size={15} color={colors.forest} />, 'Level', recipe.difficulty)}
           </View>
 
+          <SegmentedControl<'ingredients' | 'steps' | 'tips'>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { label: 'Ingredients', value: 'ingredients' },
+              { label: 'Steps', value: 'steps' },
+              { label: 'Tips', value: 'tips' },
+            ]}
+          />
+
+          {tab === 'ingredients' ? (
           <Card style={{ gap: spacing.md }}>
             <View style={styles.ingredientHeader}>
               <AppText variant="h3">Ingredients</AppText>
@@ -222,7 +235,9 @@ export default function RecipeDetailsScreen() {
               )}
             </View>
           </Card>
+          ) : null}
 
+          {tab === 'steps' ? (
           <View style={{ gap: spacing.sm }}>
             <AppText variant="h3">Method</AppText>
             {recipe.steps.map((step, i) => (
@@ -239,6 +254,34 @@ export default function RecipeDetailsScreen() {
               </View>
             ))}
           </View>
+          ) : null}
+
+          {tab === 'tips' ? (
+          <View style={{ gap: spacing.md }}>
+            <AppText variant="h3">Cooking tips</AppText>
+            {recipe.steps.filter((s) => s.tip).length === 0 ? (
+              <AppText variant="small" color={colors.textSecondary}>
+                No tips for this recipe yet.
+              </AppText>
+            ) : (
+              recipe.steps
+                .filter((s) => s.tip)
+                .map((step) => (
+                  <Card key={step.title} style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }} elevation="none">
+                    <Lightbulb size={17} color={colors.orangeDeep} style={{ marginTop: 2 }} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText variant="captionMedium" color={colors.textSecondary}>
+                        {step.title}
+                      </AppText>
+                      <AppText variant="small" style={{ lineHeight: 20 }}>
+                        {step.tip}
+                      </AppText>
+                    </View>
+                  </Card>
+                ))
+            )}
+          </View>
+          ) : null}
         </View>
       </ScrollView>
 
