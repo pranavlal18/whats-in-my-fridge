@@ -88,24 +88,40 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
 ## Current branch and commits
 
 - Branch: `feature/app-experience`
-- Commits: (filled in as stages land)
+- `c5b07c5` chore(app): establish app foundation and design tokens
+- `8554da0` feat(app): navigation shell with onboarding and home dashboard
+- `9f6ca8f` feat(inventory): implement fridge inventory and ingredient workflows
+- `2be129f` feat(recipes): implement discovery, details and cooking mode
+- `38f39fb` feat(planner): implement weekly meal planner and shopping list
+- `bb1f1f5` feat(profile): implement notifications and settings
+- (final verification and cleanup commits follow)
 
 ## Tests
 
-- `npx tsc --noEmit` - clean (Stage A)
-- `npx expo export --platform android` - pending Stage A result
-- No device testing was performed (no Android device available in this environment).
+- `npx tsc --noEmit` - clean after every stage.
+- `npm run verify:app` - 43 pure-logic assertions (name normalization, expiry
+  status, recipe matching, diet/allergy rules, shopping aggregation, planner
+  weeks, notification times, catalogue integrity) - all passing.
+- `npx expo-doctor` - 20/20 checks passed.
+- `npx expo export --platform android` - succeeded twice, final bundle
+  8.7 MB Hermes bytecode (`dist/`, ignored by git).
+- No device testing was performed: no Android device or emulator is available
+  in this environment. This is reported honestly rather than claimed.
 
 ## Known issues
 
 - Recipe/food photography is replaced by designed vector art fallbacks (no
   licensed local photography was available).
+- Scan recognition is a clearly-labelled simulation; no ML model runs on device.
+- Ratings, rupee prices and recipe data are illustrative demo content.
+- The design mockup image was unavailable, so the written design direction
+  was followed.
 
 ## Next steps
 
-- Stage B: onboarding, food preferences, home dashboard.
-- Stage C: inventory, add/scan ingredient, use-soon.
-- Stage D: recipe discovery, details, cooking mode.
-- Stage E: meal planner, shopping list.
-- Stage F: notifications, profile/settings.
-- Stage G: UX audit, functional verification, Android bundling, final cleanup.
+All planned stages (A-F) are complete. Remaining optional polish:
+
+- Real device smoke test on Android/iOS when hardware is available.
+- Replace designed food art with licensed photography.
+- Wire the app inventory into the 3D preview once its protected API allows
+  external records (not changed in this branch by design).

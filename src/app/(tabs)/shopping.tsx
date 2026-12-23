@@ -3,7 +3,6 @@ import { Pencil, Plus, ShoppingBasket, Trash2, Wallet } from 'lucide-react-nativ
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -19,7 +18,6 @@ import { UNITS } from '@/features/inventory/types';
 import { SHOPPING_GROUPS, demoPriceFor, groupForName } from '@/features/shopping/shoppingUtils';
 import { useAppStore, type ShoppingGroup, type ShoppingItem } from '@/store/appStore';
 import { radii, spacing } from '@/theme/spacing';
-import { fonts } from '@/theme/typography';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ShoppingScreen() {

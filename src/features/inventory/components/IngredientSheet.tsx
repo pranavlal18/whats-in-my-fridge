@@ -109,7 +109,6 @@ export function IngredientSheet({ itemId, onClose }: IngredientSheetProps) {
           placeholder="YYYY-MM-DD"
           autoCapitalize="none"
           hint="Based on the date you entered - not a food-safety check."
-          right={undefined}
         />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {[2, 3, 7].map((d) => (
