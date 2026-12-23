@@ -1,3 +1,4 @@
+import '@/polyfills/processWarning';
 import {
   Manrope_600SemiBold,
   Manrope_700Bold,
