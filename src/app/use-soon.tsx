@@ -23,6 +23,8 @@ import { radii, spacing } from '@/theme/spacing';
 import { fonts } from '@/theme/typography';
 import { useTheme } from '@/theme/ThemeProvider';
 
+type TabKey = 'first' | 'soon' | 'recent';
+
 function urgencyRank(item: AppIngredient): number {
   const status = expiryStatus(daysUntil(item.expiryDate));
   return status === 'expired' ? 0 : status === 'urgent' ? 1 : 2;
@@ -36,14 +38,12 @@ export default function UseSoonScreen() {
   const removeIngredient = useAppStore((s) => s.removeIngredient);
   const preferences = useAppStore((s) => s.preferences);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabKey>('first');
 
   const soon = useMemo(() => soonIngredients(inventory).sort((a, b) => urgencyRank(a) - urgencyRank(b) || (daysUntil(a.expiryDate) ?? 99) - (daysUntil(b.expiryDate) ?? 99)), [inventory]);
   const soonNames = useMemo(() => new Set(soon.map((s) => s.name)), [soon]);
   const inventoryNames = useMemo(() => inventory.map((i) => i.name), [inventory]);
-  const recentlyAdded = useMemo(
-    () => [...inventory].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 5),
-    [inventory],
-  );
+  const recentlyAdded = useMemo(() => [...inventory].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 8), [inventory]);
 
   const rescueRecipes = useMemo(
     () =>
@@ -53,8 +53,14 @@ export default function UseSoonScreen() {
     [inventoryNames, preferences.diet, preferences.allergies, soonNames],
   );
 
-  const useFirst = soon.filter((i) => urgencyRank(i) === 0 || urgencyRank(i) === 1);
+  const useFirst = soon.filter((i) => urgencyRank(i) <= 1);
   const useSoon = soon.filter((i) => urgencyRank(i) === 2);
+
+  const tabs: Array<{ key: TabKey; label: string; count: number }> = [
+    { key: 'first', label: 'Use First', count: useFirst.length },
+    { key: 'soon', label: 'Use Soon', count: useSoon.length },
+    { key: 'recent', label: 'Recently Added', count: recentlyAdded.length },
+  ];
 
   const markConsumed = (item: AppIngredient) => {
     Alert.alert('Mark as consumed?', `${item.name} (${item.quantity} ${item.unit}) will be removed from your inventory.`, [
@@ -71,7 +77,7 @@ export default function UseSoonScreen() {
     const Icon = CATEGORY_ICONS[item.appCategory];
     const days = daysUntil(item.expiryDate);
     const status = expiryStatus(days);
-    const badgeTone = status === 'expired' ? 'danger' : status === 'urgent' ? 'danger' : 'warning';
+    const badgeTone = status === 'expired' || status === 'urgent' ? 'danger' : 'warning';
     return (
       <Card key={item.id} style={styles.itemCard} padded>
         <View style={styles.itemTop}>
@@ -114,6 +120,29 @@ export default function UseSoonScreen() {
     );
   };
 
+  const renderRecent = (item: AppIngredient) => {
+    const meta = CATEGORY_META[item.appCategory];
+    const Icon = CATEGORY_ICONS[item.appCategory];
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => setSelectedId(item.id)}
+        style={({ pressed }) => [styles.recentRow, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <View style={[styles.recentIcon, { backgroundColor: meta.tint.soft }]}>
+          <Icon size={16} color={meta.tint.deep} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="smallMedium">{item.name}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {item.quantity} {item.unit} · {item.zone}
+          </AppText>
+        </View>
+        <Clock size={14} color={colors.textTertiary} />
+      </Pressable>
+    );
+  };
+
   return (
     <Screen>
       <ScreenHeader title="Use It Before You Lose It" subtitle="Your dates, your kitchen" />
@@ -132,31 +161,43 @@ export default function UseSoonScreen() {
           </View>
         </Card>
 
-        {useFirst.length > 0 ? (
-          <View>
-            <SectionHeader title="Use first" subtitle="Today or already past your date" />
-            <View style={{ gap: spacing.sm }}>{useFirst.map(renderItem)}</View>
-          </View>
-        ) : null}
+        <View style={styles.tabRow}>
+          {tabs.map((t) => {
+            const active = tab === t.key;
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => setTab(t.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[styles.tab, { backgroundColor: active ? colors.forest : colors.surface, borderColor: active ? colors.forest : colors.border }]}
+              >
+                <AppText style={{ fontSize: 12, fontFamily: fonts.label, color: active ? colors.white : colors.textSecondary }}>
+                  {t.label} ({t.count})
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
 
-        {useSoon.length > 0 ? (
-          <View>
-            <SectionHeader title="Use soon" subtitle="Within the next few days" />
-            <View style={{ gap: spacing.sm }}>{useSoon.map(renderItem)}</View>
+        {tab === 'recent' ? (
+          <View style={{ gap: spacing.sm }}>{recentlyAdded.map(renderRecent)}</View>
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            {(tab === 'first' ? useFirst : useSoon).map(renderItem)}
+            {(tab === 'first' ? useFirst : useSoon).length === 0 ? (
+              <EmptyState
+                icon={<Check size={24} color={colors.textSecondary} />}
+                title={tab === 'first' ? 'Nothing urgent' : 'Nothing in the next few days'}
+                message="Items with dates you enter will show up here before they go bad."
+              />
+            ) : null}
           </View>
-        ) : null}
-
-        {soon.length === 0 ? (
-          <EmptyState
-            icon={<Check size={24} color={colors.textSecondary} />}
-            title="All clear"
-            message="No ingredients are close to their use-by dates. New items with dates will appear here."
-          />
-        ) : null}
+        )}
 
         {rescueRecipes.length > 0 ? (
           <View>
-            <SectionHeader title="Rescue recipes" subtitle="Cook these before it goes to waste" />
+            <SectionHeader title="Rescue recipes" subtitle="Cook these before it goes to waste" actionLabel="See more" onAction={() => router.push('/recipes')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingRight: spacing.lg }}>
               {rescueRecipes.map(({ recipe, match }) => (
                 <RecipeCard key={recipe.id} recipe={recipe} match={match} width={200} compact onPress={() => router.push(`/recipe/${recipe.id}`)} />
@@ -164,37 +205,6 @@ export default function UseSoonScreen() {
             </ScrollView>
           </View>
         ) : null}
-
-        <View>
-          <SectionHeader title="Recently added" subtitle="The newest arrivals in your kitchen" />
-          <View style={{ gap: spacing.sm }}>
-            {recentlyAdded.map((item) => {
-              const meta = CATEGORY_META[item.appCategory];
-              const Icon = CATEGORY_ICONS[item.appCategory];
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => setSelectedId(item.id)}
-                  style={({ pressed }) => [
-                    styles.recentRow,
-                    { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  <View style={[styles.recentIcon, { backgroundColor: meta.tint.soft }]}>
-                    <Icon size={16} color={meta.tint.deep} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="smallMedium">{item.name}</AppText>
-                    <AppText variant="caption" color={colors.textSecondary}>
-                      {item.quantity} {item.unit} · {item.zone}
-                    </AppText>
-                  </View>
-                  <Clock size={14} color={colors.textTertiary} />
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
 
         <View style={styles.disclaimer}>
           <AlertTriangle size={15} color={colors.textTertiary} />
@@ -228,6 +238,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   itemCard: {
     gap: spacing.md,
