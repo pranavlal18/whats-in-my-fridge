@@ -129,6 +129,20 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
 - `README.md` added with Expo Go troubleshooting (SDK version, same network,
   firewall, tunnel, cache).
 
+### Mockup alignment pass
+
+1. Settings restyled as grouped icon rows with value + chevron and bottom-sheet editors.
+2. Home dashboard: light My Fridge card with icon, chevron and Add Ingredient / Scan / 3D actions.
+3. Use Soon: Use First / Use Soon / Recently Added tabs with counts.
+4. Recipe detail: Ingredients / Steps / Tips tabs with the servings stepper.
+5. Meal planner: Add Meal row and bottom Generate Shopping List CTA.
+6. Shopping list: total/purchased/remaining summary tiles and estimate banner.
+7. Onboarding: hero + bottom-sheet welcome layout with dots and radio diet rows.
+
+Note: the mockup image itself could only be supplied inline in chat (not
+readable as a file in this session), so these alignments follow the written
+descriptions of its screens.
+
 ## Next steps
 
 All planned stages (A-F) are complete. Remaining optional polish:
