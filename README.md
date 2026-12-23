@@ -34,6 +34,12 @@ If Expo Go cannot open the project, check these in order:
 4. **Stale cache** - restart with a clean cache: `npx expo start -c`
 5. **Right directory** - run the command inside this project folder
    (where `package.json` lives).
+6. **First bundle is slow** - the first Android bundle can take several
+   minutes (measured ~5 min on a cold cache: three.js + drei pull in 4000+
+   modules) and the progress bar sits near 99% while the last modules
+   transform. Let it finish - it completes. Later reloads use the Metro cache
+   and load in seconds. Only use `-c` when something is actually wrong, since
+   it throws away that cache.
 
 ### In the browser
 
