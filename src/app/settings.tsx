@@ -1,29 +1,34 @@
 import { useRouter } from 'expo-router';
-import { BellRing, Gauge, Info, Leaf, RotateCcw, ShieldCheck, SunMoon, User, UtensilsCrossed } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { BellRing, Gauge, Info, Leaf, RotateCcw, ShieldCheck, SunMoon, User, Users, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Sheet } from '@/components/ui/Sheet';
 import { Stepper } from '@/components/ui/Stepper';
-import { ALLERGY_OPTIONS, CUISINE_OPTIONS, DIET_OPTIONS } from '@/features/profile/labels';
+import { SettingsGroup, SettingsRow } from '@/features/profile/components/SettingsRow';
+import { ALLERGY_LABEL, ALLERGY_OPTIONS, CUISINE_LABEL, CUISINE_OPTIONS, DIET_LABEL, DIET_OPTIONS } from '@/features/profile/labels';
 import { useAppStore, type Appearance, type UnitSystem } from '@/store/appStore';
 import { spacing } from '@/theme/spacing';
-import { fonts } from '@/theme/typography';
 import { useTheme } from '@/theme/ThemeProvider';
 
-function SectionTitle({ icon, title }: { icon: ReactNode; title: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      {icon}
-      <AppText variant="h3">{title}</AppText>
-    </View>
-  );
-}
+type SheetKey = 'diet' | 'allergies' | 'cuisine' | 'household' | 'appearance' | 'units' | 'data' | 'about' | null;
+
+const SHEET_TITLES: Record<Exclude<SheetKey, null>, string> = {
+  diet: 'Dietary preferences',
+  allergies: 'Allergies & restrictions',
+  cuisine: 'Preferred cuisine',
+  household: 'Household size',
+  appearance: 'Theme',
+  units: 'Measurement units',
+  data: 'Data & backup',
+  about: 'About the app',
+};
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -31,12 +36,16 @@ export default function SettingsScreen() {
   const preferences = useAppStore((s) => s.preferences);
   const updatePreferences = useAppStore((s) => s.updatePreferences);
   const resetAppData = useAppStore((s) => s.resetAppData);
-  const store = useAppStore;
+
+  const [sheet, setSheet] = useState<SheetKey>(null);
 
   const toggleIn = <T,>(list: T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
+  const appearanceLabel: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+  const unitsLabel: Record<UnitSystem, string> = { metric: 'Metric', mixed: 'Mixed' };
+
   const backup = async () => {
-    const state = store.getState();
+    const state = useAppStore.getState();
     const payload = {
       app: "What's in My Fridge?",
       exportedAt: new Date().toISOString(),
@@ -49,10 +58,7 @@ export default function SettingsScreen() {
       notifications: state.notifications,
     };
     try {
-      await Share.share({
-        title: 'WhatsinMyFridge backup',
-        message: JSON.stringify(payload, null, 2),
-      });
+      await Share.share({ title: 'WhatsinMyFridge backup', message: JSON.stringify(payload, null, 2) });
     } catch {
       Alert.alert('Backup unavailable', 'Sharing is not supported on this device.');
     }
@@ -69,6 +75,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: () => {
             resetAppData();
+            setSheet(null);
             router.replace('/onboarding');
           },
         },
@@ -92,77 +99,144 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle icon={<User size={17} color={colors.forest} />} title="Household" />
-          <View style={styles.rowSpread}>
-            <AppText variant="small" color={colors.textSecondary} style={{ flex: 1 }}>
-              How many people are you cooking for?
-            </AppText>
-            <Stepper
-              compact
-              value={preferences.householdSize}
-              onIncrement={() => updatePreferences({ householdSize: Math.min(12, preferences.householdSize + 1) })}
-              onDecrement={() => updatePreferences({ householdSize: Math.max(1, preferences.householdSize - 1) })}
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="overline" color={colors.textSecondary} style={{ marginLeft: spacing.xs }}>
+            Preferences
+          </AppText>
+          <SettingsGroup>
+            <SettingsRow
+              icon={Leaf}
+              label="Dietary Preferences"
+              value={preferences.diet ? DIET_LABEL[preferences.diet] : 'Not set'}
+              onPress={() => setSheet('diet')}
             />
-          </View>
-        </Card>
-
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle icon={<Leaf size={17} color={colors.forest} />} title="Diet" />
-          <View style={styles.wrap}>
-            {DIET_OPTIONS.map((option) => (
-              <Chip
-                key={option.value}
-                small
-                label={option.label}
-                selected={preferences.diet === option.value}
-                onPress={() => updatePreferences({ diet: preferences.diet === option.value ? null : option.value })}
-              />
-            ))}
-          </View>
-
-          <SectionTitle icon={<ShieldCheck size={17} color={colors.forest} />} title="Allergies" />
-          <View style={styles.wrap}>
-            {ALLERGY_OPTIONS.map((option) => (
-              <Chip
-                key={option.value}
-                small
-                label={option.label}
-                selected={preferences.allergies.includes(option.value)}
-                onPress={() => updatePreferences({ allergies: toggleIn(preferences.allergies, option.value) })}
-              />
-            ))}
-          </View>
-
-          <SectionTitle icon={<UtensilsCrossed size={17} color={colors.forest} />} title="Favourite cuisines" />
-          <View style={styles.wrap}>
-            {CUISINE_OPTIONS.map((option) => (
-              <Chip
-                key={option.value}
-                small
-                label={option.label}
-                selected={preferences.cuisines.includes(option.value)}
-                onPress={() => updatePreferences({ cuisines: toggleIn(preferences.cuisines, option.value) })}
-              />
-            ))}
-          </View>
-        </Card>
-
-        <Card style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle icon={<Gauge size={17} color={colors.forest} />} title="Measurement units" />
-            <SegmentedControl<UnitSystem>
-              value={preferences.units}
-              onChange={(units) => updatePreferences({ units })}
-              options={[
-                { label: 'Metric', value: 'metric' },
-                { label: 'Mixed', value: 'mixed' },
-              ]}
+            <SettingsRow
+              icon={ShieldCheck}
+              label="Allergies & Restrictions"
+              value={preferences.allergies.length > 0 ? preferences.allergies.map((a) => ALLERGY_LABEL[a]).join(', ') : 'None'}
+              onPress={() => setSheet('allergies')}
             />
-          </View>
+            <SettingsRow
+              icon={UtensilsCrossed}
+              label="Preferred Cuisine"
+              value={preferences.cuisines.length > 0 ? preferences.cuisines.map((c) => CUISINE_LABEL[c]).join(', ') : 'Any'}
+              onPress={() => setSheet('cuisine')}
+            />
+            <SettingsRow
+              icon={Users}
+              label="Household Size"
+              value={`${preferences.householdSize} member${preferences.householdSize === 1 ? '' : 's'}`}
+              onPress={() => setSheet('household')}
+              last
+            />
+          </SettingsGroup>
+        </View>
 
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle icon={<SunMoon size={17} color={colors.forest} />} title="Appearance" />
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="overline" color={colors.textSecondary} style={{ marginLeft: spacing.xs }}>
+            App
+          </AppText>
+          <SettingsGroup>
+            <SettingsRow
+              icon={BellRing}
+              label="Notifications"
+              onPress={() => updatePreferences({ notificationsEnabled: !preferences.notificationsEnabled })}
+              right={
+                <Switch
+                  value={preferences.notificationsEnabled}
+                  onValueChange={(notificationsEnabled) => updatePreferences({ notificationsEnabled })}
+                  trackColor={{ true: colors.forest, false: colors.borderStrong }}
+                  thumbColor={colors.white}
+                />
+              }
+            />
+            <SettingsRow icon={SunMoon} label="Theme" value={appearanceLabel[preferences.appearance]} onPress={() => setSheet('appearance')} />
+            <SettingsRow icon={Gauge} label="Measurement Units" value={unitsLabel[preferences.units]} onPress={() => setSheet('units')} last />
+          </SettingsGroup>
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="overline" color={colors.textSecondary} style={{ marginLeft: spacing.xs }}>
+            Data
+          </AppText>
+          <SettingsGroup>
+            <SettingsRow icon={Wallet} label="Data & Backup" value="Local storage" onPress={() => setSheet('data')} />
+            <SettingsRow icon={Info} label="About the App" value="v1.0.0" onPress={() => setSheet('about')} last />
+          </SettingsGroup>
+        </View>
+      </ScrollView>
+
+      <Sheet visible={sheet !== null} onClose={() => setSheet(null)} title={sheet ? SHEET_TITLES[sheet] : ''}>
+        <View style={{ paddingBottom: spacing.lg, gap: spacing.lg }}>
+          {sheet === 'diet' ? (
+            <>
+              <AppText variant="small" color={colors.textSecondary}>
+                Recipes that conflict with your diet are hidden everywhere in the app.
+              </AppText>
+              <View style={styles.wrap}>
+                {DIET_OPTIONS.map((option) => (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    selected={preferences.diet === option.value}
+                    onPress={() => updatePreferences({ diet: preferences.diet === option.value ? null : option.value })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+
+          {sheet === 'allergies' ? (
+            <>
+              <AppText variant="small" color={colors.textSecondary}>
+                Recipes containing these ingredients are hidden from discovery.
+              </AppText>
+              <View style={styles.wrap}>
+                {ALLERGY_OPTIONS.map((option) => (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    selected={preferences.allergies.includes(option.value)}
+                    onPress={() => updatePreferences({ allergies: toggleIn(preferences.allergies, option.value) })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+
+          {sheet === 'cuisine' ? (
+            <>
+              <AppText variant="small" color={colors.textSecondary}>
+                What do you like to cook most?
+              </AppText>
+              <View style={styles.wrap}>
+                {CUISINE_OPTIONS.map((option) => (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    selected={preferences.cuisines.includes(option.value)}
+                    onPress={() => updatePreferences({ cuisines: toggleIn(preferences.cuisines, option.value) })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+
+          {sheet === 'household' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <AppText variant="small" color={colors.textSecondary} style={{ flex: 1 }}>
+                How many people are you cooking for?
+              </AppText>
+              <Stepper
+                value={preferences.householdSize}
+                unit="people"
+                onIncrement={() => updatePreferences({ householdSize: Math.min(12, preferences.householdSize + 1) })}
+                onDecrement={() => updatePreferences({ householdSize: Math.max(1, preferences.householdSize - 1) })}
+              />
+            </View>
+          ) : null}
+
+          {sheet === 'appearance' ? (
             <SegmentedControl<Appearance>
               value={preferences.appearance}
               onChange={(appearance) => updatePreferences({ appearance })}
@@ -172,47 +246,48 @@ export default function SettingsScreen() {
                 { label: 'Dark', value: 'dark' },
               ]}
             />
-          </View>
+          ) : null}
 
-          <View style={styles.rowSpread}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
-              <BellRing size={17} color={colors.forest} />
-              <AppText variant="h3">Notifications</AppText>
-            </View>
-            <Switch
-              value={preferences.notificationsEnabled}
-              onValueChange={(notificationsEnabled) => updatePreferences({ notificationsEnabled })}
-              trackColor={{ true: colors.forest, false: colors.borderStrong }}
-              thumbColor={colors.white}
+          {sheet === 'units' ? (
+            <SegmentedControl<UnitSystem>
+              value={preferences.units}
+              onChange={(units) => updatePreferences({ units })}
+              options={[
+                { label: 'Metric', value: 'metric' },
+                { label: 'Mixed', value: 'mixed' },
+              ]}
             />
-          </View>
-        </Card>
+          ) : null}
 
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle icon={<RotateCcw size={17} color={colors.forest} />} title="Data" />
-          <AppText variant="caption" color={colors.textSecondary}>
-            Everything is stored locally with AsyncStorage. Export a JSON backup or start over.
-          </AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Chip label="Backup data" onPress={backup} style={{ flex: 1, justifyContent: 'center' }} />
-            <Chip label="Reset app" tone="danger" onPress={confirmReset} style={{ flex: 1, justifyContent: 'center' }} />
-          </View>
-        </Card>
+          {sheet === 'data' ? (
+            <>
+              <AppText variant="small" color={colors.textSecondary}>
+                Everything is stored locally with AsyncStorage. Export a JSON backup or start over.
+              </AppText>
+              <Button label="Backup data" onPress={backup} />
+              <Button label="Reset app data" variant="danger" icon={<RotateCcw size={16} color={colors.redDeep} />} onPress={confirmReset} />
+            </>
+          ) : null}
 
-        <Card style={{ gap: spacing.xs }}>
-          <SectionTitle icon={<Info size={17} color={colors.forest} />} title="About" />
-          <AppText variant="smallMedium" style={{ marginTop: spacing.xs }}>
-            What&apos;s in My Fridge? · v1.0.0
-          </AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            Waste Less. Save More. Cook Smarter.
-          </AppText>
-          <AppText variant="caption" color={colors.textTertiary} style={{ marginTop: spacing.xs, lineHeight: 16 }}>
-            Demo build: recipes, ratings, prices and recognition results are illustrative. Expiry reminders reflect only the dates you enter and are not
-            food-safety advice.
-          </AppText>
-        </Card>
-      </ScrollView>
+          {sheet === 'about' ? (
+            <View style={{ gap: spacing.xs }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs }}>
+                <View style={[styles.avatarSmall, { backgroundColor: colors.forest }]}>
+                  <User size={18} color={colors.white} />
+                </View>
+                <AppText variant="h3">What&apos;s in My Fridge?</AppText>
+              </View>
+              <AppText variant="caption" color={colors.textSecondary}>
+                Version 1.0.0 · Waste Less. Save More. Cook Smarter.
+              </AppText>
+              <AppText variant="caption" color={colors.textTertiary} style={{ lineHeight: 16, marginTop: spacing.sm }}>
+                Demo build: recipes, ratings, prices and recognition results are illustrative. Expiry reminders reflect only the dates you enter and are not
+                food-safety advice.
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+      </Sheet>
     </Screen>
   );
 }
@@ -221,7 +296,7 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
-    gap: spacing.md,
+    gap: spacing.xl,
   },
   profileCard: {
     flexDirection: 'row',
@@ -235,11 +310,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowSpread: {
-    flexDirection: 'row',
+  avatarSmall: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+    justifyContent: 'center',
   },
   wrap: {
     flexDirection: 'row',
