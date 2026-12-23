@@ -4,18 +4,17 @@ import {
   Bell,
   CalendarDays,
   ChefHat,
+  ChevronRight,
   Clock,
   Plus,
   Refrigerator,
   ScanLine,
-  Settings,
   ShoppingBasket,
   Sparkles,
   User,
 } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -87,16 +86,11 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.avatar, { backgroundColor: colors.forestTint, borderColor: colors.sage }]}>
-            <User size={20} color={colors.forest} />
-          </View>
-          <View>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {greeting()}
-            </AppText>
-            <AppText style={{ fontFamily: fonts.heading, fontSize: 18 }}>My Kitchen</AppText>
-          </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="h2">{greeting()}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            What&apos;s cooking today?
+          </AppText>
         </View>
         <View style={styles.headerActions}>
           <View>
@@ -109,62 +103,54 @@ export default function HomeScreen() {
               <View style={[styles.unreadDot, { backgroundColor: colors.orange, borderColor: colors.background }]} />
             ) : null}
           </View>
-          <IconButton
-            accessibilityLabel="Settings"
-            icon={<Settings size={20} color={colors.text} />}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open profile and settings"
             onPress={() => router.push('/settings')}
-          />
+            style={({ pressed }) => [
+              styles.avatar,
+              { backgroundColor: colors.forestTint, borderColor: colors.sage, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <User size={20} color={colors.forest} />
+          </Pressable>
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {/* My Fridge summary */}
-        <LinearGradient
-          colors={[colors.forest, '#356E52']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.fridgeCard}
-        >
-          <View style={styles.fridgeCardTop}>
-            <View>
-              <AppText variant="overline" color="rgba(255,255,255,0.7)">
-                My Fridge
-              </AppText>
-              <View style={styles.fridgeCountRow}>
-                <AppText style={{ fontFamily: fonts.display, fontSize: 34, color: colors.white }}>{inventory.length}</AppText>
-                <AppText variant="small" color="rgba(255,255,255,0.8)" style={{ marginBottom: 6 }}>
-                  ingredients
-                </AppText>
-              </View>
+        <Card style={styles.fridgeCard} onPress={() => router.push('/fridge')}>
+          <View style={styles.fridgeTop}>
+            <View style={[styles.fridgeIcon, { backgroundColor: colors.forestTint }]}>
+              <Refrigerator size={22} color={colors.forest} strokeWidth={1.8} />
             </View>
-            <View style={styles.attentionPill}>
-              <AppText style={{ fontSize: 11, color: colors.white, fontFamily: fonts.label }}>
-                {attention} need{attention === 1 ? 's' : ''} attention
+            <View style={{ flex: 1, gap: 1 }}>
+              <AppText variant="h3">My Fridge</AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {inventory.length} ingredients · {attention} need attention
               </AppText>
             </View>
+            <ChevronRight size={18} color={colors.textTertiary} />
           </View>
-
           <View style={styles.fridgeActions}>
             {[
-              { icon: Plus, label: 'Quick Add', onPress: () => router.push('/ingredient/add') },
+              { icon: Plus, label: 'Add Ingredient', onPress: () => router.push('/ingredient/add') },
               { icon: ScanLine, label: 'Scan', onPress: () => router.push('/ingredient/scan') },
               { icon: Refrigerator, label: '3D Fridge', onPress: () => router.push('/fridge-3d') },
             ].map(({ icon: Icon, label, onPress }) => (
               <Pressable
                 key={label}
                 accessibilityRole="button"
+                accessibilityLabel={label}
                 onPress={onPress}
-                style={({ pressed }) => [styles.fridgeAction, { opacity: pressed ? 0.7 : 1 }]}
+                style={({ pressed }) => [styles.fridgeAction, { backgroundColor: colors.forestTint, opacity: pressed ? 0.7 : 1 }]}
               >
-                <View style={styles.fridgeActionIcon}>
-                  <Icon size={17} color={colors.white} />
-                </View>
-                <AppText style={{ fontSize: 11.5, color: colors.white, fontFamily: fonts.label }}>{label}</AppText>
+                <Icon size={15} color={colors.forest} />
+                <AppText style={{ fontSize: 11.5, color: colors.forest, fontFamily: fonts.label }}>{label}</AppText>
               </Pressable>
             ))}
           </View>
-          <View style={[styles.heroOrb, { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
-        </LinearGradient>
+        </Card>
 
         {/* Cook today */}
         <View>
@@ -325,13 +311,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   headerActions: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.xs,
   },
   avatar: {
@@ -357,26 +339,19 @@ const styles = StyleSheet.create({
     gap: spacing.xxl,
   },
   fridgeCard: {
-    borderRadius: radii.xl,
-    padding: spacing.xl,
-    overflow: 'hidden',
-    gap: spacing.xl,
+    gap: spacing.lg,
   },
-  fridgeCardTop: {
+  fridgeTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: spacing.md,
   },
-  fridgeCountRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-  },
-  attentionPill: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+  fridgeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fridgeActions: {
     flexDirection: 'row',
@@ -384,27 +359,12 @@ const styles = StyleSheet.create({
   },
   fridgeAction: {
     flex: 1,
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: radii.md,
-    paddingVertical: spacing.sm + 2,
-  },
-  fridgeActionIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  heroOrb: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    right: -50,
-    bottom: -70,
+    gap: 5,
+    borderRadius: radii.md,
+    paddingVertical: spacing.sm + 2,
   },
   hCarousel: {
     gap: spacing.md,
