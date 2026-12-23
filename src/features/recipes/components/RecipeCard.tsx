@@ -42,6 +42,7 @@ export function RecipeCard({ recipe, match, onPress, width, compact = false, sty
       <FoodArt
         tint={tint}
         icon={CATEGORY_ICONS[recipe.tint]}
+        seed={recipe.id}
         height={compact ? 92 : 118}
         rounded={radii.md}
       >

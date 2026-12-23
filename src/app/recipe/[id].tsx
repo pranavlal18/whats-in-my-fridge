@@ -102,7 +102,7 @@ export default function RecipeDetailsScreen() {
     <Screen edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.heroWrap}>
-          <FoodArt tint={tint} icon={CATEGORY_ICONS[recipe.tint]} height={280} rounded={0} />
+          <FoodArt tint={tint} icon={CATEGORY_ICONS[recipe.tint]} seed={recipe.id} height={280} rounded={0} />
           <View style={[styles.heroOverlay, { paddingTop: insets.top > 0 ? spacing.sm : spacing.md }]}>
             <Pressable
               onPress={() => router.back()}

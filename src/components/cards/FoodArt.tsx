@@ -3,6 +3,7 @@ import { Salad } from 'lucide-react-native';
 import type { ComponentType, ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { FoodPlate } from './FoodPlate';
 import type { FoodTint } from '@/theme/colors';
 import { radii, spacing } from '@/theme/spacing';
 import { fonts } from '@/theme/typography';
@@ -16,6 +17,7 @@ type FoodArtProps = {
   icon?: IconComponent;
   height?: number;
   rounded?: number;
+  seed?: string;
   style?: ViewStyle;
   children?: ReactNode;
 };
@@ -25,7 +27,7 @@ type FoodArtProps = {
  * locally, so each dish gets a warm, editorial gradient tile with a category
  * icon and soft shapes - never a grey placeholder.
  */
-export function FoodArt({ tint, title, subtitle, icon: Icon = Salad, height = 140, rounded = radii.lg, style, children }: FoodArtProps) {
+export function FoodArt({ tint, title, subtitle, icon: Icon = Salad, height = 140, rounded = radii.lg, seed, style, children }: FoodArtProps) {
   return (
     <LinearGradient
       colors={[tint.soft, tint.base]}
@@ -36,6 +38,10 @@ export function FoodArt({ tint, title, subtitle, icon: Icon = Salad, height = 14
       <View pointerEvents="none" style={[styles.orbLarge, { backgroundColor: tint.base, opacity: 0.4 }]} />
       <View pointerEvents="none" style={[styles.orbSmall, { backgroundColor: tint.deep, opacity: 0.2 }]} />
       <View pointerEvents="none" style={[styles.ring, { borderColor: tint.deep }]} />
+
+      <View pointerEvents="none" style={styles.plateWrap}>
+        <FoodPlate tint={tint} seed={seed ?? title ?? 'dish'} height={Math.max(84, height - 22)} />
+      </View>
 
       <View style={[styles.iconCircle, { backgroundColor: 'rgba(255,255,255,0.65)' }]}>
         <Icon size={20} color={tint.deep} strokeWidth={1.8} />
@@ -91,6 +97,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  plateWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 2,
+    alignItems: 'center',
   },
   titleBlock: {
     gap: 1,

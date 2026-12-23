@@ -86,7 +86,6 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
   JSON backup via the native share sheet and a confirmed full reset.
 
 ## Current branch and commits
-
 - Branch: `feature/app-experience`
 - `c5b07c5` chore(app): establish app foundation and design tokens
 - `8554da0` feat(app): navigation shell with onboarding and home dashboard
@@ -110,12 +109,25 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
 
 ## Known issues
 
-- Recipe/food photography is replaced by designed vector art fallbacks (no
-  licensed local photography was available).
+- Recipe/food photography is replaced by hand-drawn vector plates (no
+  licensed local photography was available, and image generation has no
+  billing balance in this environment).
 - Scan recognition is a clearly-labelled simulation; no ML model runs on device.
 - Ratings, rupee prices and recipe data are illustrative demo content.
-- The design mockup image was unavailable, so the written design direction
-  was followed.
+- The design mockup image was only supplied inline in chat; it cannot be
+  visually inspected in this session, so the written design direction and
+  the described style were followed.
+
+## Post-review polish
+
+- Hermes `process.emitWarning` shim moved from the unused `index.ts` entry
+  into the Expo Router root layout (`src/polyfills/processWarning.ts`), so the
+  3D stack no longer crashes when opened in Expo Go.
+- Food artwork upgraded: `FoodPlate` hand-drawn SVG illustration (plate, food
+  mound, pieces, garnish, steam) rendered deterministically per recipe inside
+  every `FoodArt` card and hero.
+- `README.md` added with Expo Go troubleshooting (SDK version, same network,
+  firewall, tunnel, cache).
 
 ## Next steps
 
