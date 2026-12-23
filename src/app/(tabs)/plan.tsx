@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Coffee,
   Cookie,
+  Plus,
   ShoppingBasket,
   Soup,
   Trash2,
@@ -147,15 +148,6 @@ export default function PlanScreen() {
             {plannedCount} meal{plannedCount === 1 ? '' : 's'} planned this week
           </AppText>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Generate shopping list"
-          onPress={generateShoppingList}
-          style={[styles.shoppingButton, { backgroundColor: colors.forest }]}
-        >
-          <ShoppingBasket size={18} color={colors.white} />
-          <AppText style={{ fontSize: 11, color: colors.white, fontFamily: fonts.label }}>List</AppText>
-        </Pressable>
       </View>
 
       <View style={styles.weekNav}>
@@ -290,7 +282,34 @@ export default function PlanScreen() {
             message="Assign recipes to breakfast, lunch, dinner and snacks - your shopping list can then be generated automatically."
           />
         ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add a meal"
+          onPress={() => {
+            const firstEmpty = SLOTS.find((s) => !weekEntries.find((e) => e.day === selectedDay && e.slot === s.key));
+            setPicker({ day: selectedDay, slot: firstEmpty?.key ?? 'snacks' });
+          }}
+          style={({ pressed }) => [
+            styles.addMeal,
+            { borderColor: colors.borderStrong, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
+          ]}
+        >
+          <Plus size={16} color={colors.forest} />
+          <AppText variant="smallMedium" color={colors.forest}>
+            Add Meal
+          </AppText>
+        </Pressable>
       </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
+        <Button
+          label="Generate Shopping List"
+          size="lg"
+          icon={<ShoppingBasket size={17} color={colors.white} />}
+          onPress={generateShoppingList}
+        />
+      </View>
 
       <Sheet visible={picker !== null} onClose={() => setPicker(null)} title={picker ? `Add to ${picker.slot}` : 'Pick a recipe'}>
         <SearchBar value={pickerQuery} onChangeText={setPickerQuery} placeholder="Search recipes" />
@@ -341,6 +360,23 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  addMeal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    paddingVertical: spacing.md,
+    marginTop: spacing.xs,
+  },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   weekNav: {
     flexDirection: 'row',
