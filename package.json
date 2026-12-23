@@ -34,6 +34,7 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -43,7 +44,8 @@
     "web": "expo start --web",
     "verify:fridge": "node scripts/verify-fridge.mjs",
     "prepare:asset": "node scripts/prepare-asset.mjs",
-    "postinstall": "node scripts/patch-fiber-msaa.mjs"
+    "postinstall": "node scripts/patch-fiber-msaa.mjs",
+    "verify:app": "tsx scripts/verify-app-logic.ts"
   },
   "private": true
 }
