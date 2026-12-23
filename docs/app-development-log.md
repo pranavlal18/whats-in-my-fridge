@@ -67,6 +67,16 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
   split, favourite toggle, add-missing-to-shopping action.
 - Cooking mode: step-by-step cards with progress, tips, dots and prev/next.
 
+### Stage E - planning and shopping
+
+- Weekly meal planner: week navigation, day selector, four meal slots
+  (breakfast/lunch/dinner/snacks), assign/replace/remove meals through a recipe
+  picker, clear week, and one-tap shopping list generation that aggregates
+  missing ingredients and merges duplicates.
+- Shopping list: grouped checklist (produce, dairy, meat, grains, other),
+  manual add, edit sheet (name/quantity/unit/group), check/uncheck, delete,
+  clear purchased or all, progress bar and a clearly-labelled demo rupee estimate.
+
 ## Current branch and commits
 
 - Branch: `feature/app-experience`
