@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Pencil, Plus, ShoppingBasket, Trash2, Wallet } from 'lucide-react-native';
+import { CheckCircle2, Clock, Pencil, Plus, ShoppingBasket, Trash2, Wallet } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -18,6 +18,7 @@ import { UNITS } from '@/features/inventory/types';
 import { SHOPPING_GROUPS, demoPriceFor, groupForName } from '@/features/shopping/shoppingUtils';
 import { useAppStore, type ShoppingGroup, type ShoppingItem } from '@/store/appStore';
 import { radii, spacing } from '@/theme/spacing';
+import { fonts } from '@/theme/typography';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ShoppingScreen() {
@@ -116,22 +117,36 @@ export default function ShoppingScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {shopping.length > 0 ? (
-          <Card style={styles.summary}>
-            <View style={{ flex: 1, gap: spacing.xs }}>
-              <View style={styles.summaryTop}>
-                <AppText variant="smallMedium">
-                  {purchased}/{shopping.length} purchased
-                </AppText>
-                <View style={styles.estimate}>
-                  <Wallet size={13} color={colors.orangeDeep} />
-                  <AppText variant="captionMedium" color={colors.orangeDeep}>
-                    ~₹{estimate} est. · demo prices
+          <View style={{ gap: spacing.sm }}>
+            <View style={styles.summaryRow}>
+              {[
+                { icon: ShoppingBasket, label: 'Total items', value: shopping.length, bg: colors.forestTint, fg: colors.forest },
+                { icon: CheckCircle2, label: 'Purchased', value: purchased, bg: colors.sageSoft, fg: colors.forest },
+                { icon: Clock, label: 'Remaining', value: remaining, bg: colors.orangeSoft, fg: colors.orangeDeep },
+              ].map(({ icon: Icon, label, value, bg, fg }) => (
+                <View key={label} style={[styles.statTile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <View style={[styles.statIcon, { backgroundColor: bg }]}>
+                    <Icon size={15} color={fg} />
+                  </View>
+                  <AppText style={{ fontFamily: fonts.heading, fontSize: 18 }}>{value}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {label}
                   </AppText>
                 </View>
-              </View>
-              <ProgressBar value={shopping.length === 0 ? 0 : purchased / shopping.length} height={5} color={colors.orange} />
+              ))}
             </View>
-          </Card>
+            <View style={[styles.estimateBanner, { backgroundColor: colors.orangeSoft, borderColor: colors.orange }]}>
+              <Wallet size={15} color={colors.orangeDeep} />
+              <AppText variant="smallMedium" color={colors.orangeDeep} style={{ flex: 1 }}>
+                Estimated cost
+              </AppText>
+              <AppText style={{ fontFamily: fonts.heading, fontSize: 16, color: colors.orangeDeep }}>~₹{estimate}</AppText>
+              <AppText variant="caption" color={colors.orangeDeep} style={{ opacity: 0.7 }}>
+                demo
+              </AppText>
+            </View>
+            <ProgressBar value={purchased / shopping.length} height={5} color={colors.orange} />
+          </View>
         ) : null}
 
         {shopping.length === 0 ? (
@@ -262,19 +277,33 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
     gap: spacing.lg,
   },
-  summary: {
-    gap: spacing.xs,
-  },
-  summaryTop: {
+  summaryRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
+    gap: spacing.sm,
   },
-  estimate: {
+  statTile: {
+    flex: 1,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.sm + 2,
+    gap: 2,
+  },
+  statIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  estimateBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
   },
   itemRow: {
     flexDirection: 'row',
