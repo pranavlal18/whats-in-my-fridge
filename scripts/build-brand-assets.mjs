@@ -1,0 +1,263 @@
+/**
+ * Builds the What's in My Fridge? brand assets from vector sources.
+ *
+ *   node scripts/build-brand-assets.mjs
+ *
+ * Outputs:
+ *   assets/brand/            marks, lockups, app icon PNGs, favicon, splash
+ *   design/branding/         brand board (SVG + PNG)
+ *
+ * Everything is drawn from one geometry definition, so the mark can never
+ * drift between the in-app component, the icon and the favicon.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { Resvg } = require('@resvg/resvg-js');
+const opentype = require('opentype.js');
+
+const ROOT = 'C:/Users/prana/Desktop/whatsinmyfridge/whats-in-my-fridge-app';
+const BRAND = `${ROOT}/assets/brand`;
+const BOARD = `${ROOT}/design/branding`;
+mkdirSync(BRAND, { recursive: true });
+mkdirSync(BOARD, { recursive: true });
+
+// ---------------------------------------------------------------------------
+// Palette (matches src/theme/colors.ts)
+// ---------------------------------------------------------------------------
+const FOREST = '#245C45';
+const FOREST_DEEP = '#1B4634';
+const SAGE = '#A9C7AD';
+const CREAM = '#F8F8F2';
+const ORANGE = '#F2A65A';
+const INK = '#252A27';
+const MUTED = '#858B86';
+const WHITE = '#FFFFFF';
+
+// ---------------------------------------------------------------------------
+// The mark - one geometry source of truth (256 grid)
+// ---------------------------------------------------------------------------
+const BODY = 'M84 32 H172 A22 22 0 0 1 194 54 V202 A22 22 0 0 1 172 224 H84 A22 22 0 0 1 62 202 V54 A22 22 0 0 1 84 32 Z';
+const SEAM = 'M78 106 H178 A4 4 0 0 1 182 110 A4 4 0 0 1 178 114 H78 A4 4 0 0 1 74 110 A4 4 0 0 1 78 106 Z';
+const HANDLE = 'M80 66 H88 A5 5 0 0 1 93 71 V97 A5 5 0 0 1 88 102 H80 A5 5 0 0 1 75 97 V71 A5 5 0 0 1 80 66 Z';
+
+function markGroup(fill, transform = '') {
+  return `<g${transform ? ` transform="${transform}"` : ''}><path fill="${fill}" fill-rule="evenodd" d="${BODY} ${SEAM} ${HANDLE}"/></g>`;
+}
+
+function svgDoc(width, height, body, background) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${background ? `<rect width="${width}" height="${height}" fill="${background}"/>` : ''}${body}</svg>`;
+}
+
+// ---------------------------------------------------------------------------
+// Wordmark - Manrope outlined to paths (no live text in final art)
+// ---------------------------------------------------------------------------
+const FONT_PATH = `${ROOT}/node_modules/@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf`;
+const fontBuffer = readFileSync(FONT_PATH);
+const FONT = opentype.parse(fontBuffer.buffer.slice(fontBuffer.byteOffset, fontBuffer.byteOffset + fontBuffer.byteLength));
+const WORDMARK = "What\u2019s in My Fridge?";
+
+{
+  const missing = [...WORDMARK].filter((ch) => ch !== ' ' && FONT.charToGlyphIndex(ch) === 0);
+  if (missing.length > 0) throw new Error(`Manrope is missing glyphs: ${missing.join(' ')}`);
+}
+
+function wordmark(fontSize) {
+  const path = FONT.getPath(WORDMARK, 0, 0, fontSize, { kerning: true });
+  const bb = path.getBoundingBox();
+  return {
+    d: path.toPathData(2),
+    width: bb.x2 - bb.x1,
+    height: bb.y2 - bb.y1,
+    x1: bb.x1,
+    y1: bb.y1,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Render helper
+// ---------------------------------------------------------------------------
+function render(svg, width) {
+  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+}
+
+function writePng(path, svg, width) {
+  writeFileSync(path, render(svg, width));
+  console.log('png ', path);
+}
+
+function writeSvg(path, svg) {
+  writeFileSync(path, svg);
+  console.log('svg ', path);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Marks
+// ---------------------------------------------------------------------------
+writeSvg(`${BRAND}/mark.svg`, svgDoc(256, 256, markGroup(FOREST), null));
+writeSvg(`${BRAND}/mark-black.svg`, svgDoc(256, 256, markGroup('#000000'), null));
+writeSvg(`${BRAND}/mark-white.svg`, svgDoc(256, 256, markGroup(WHITE), null));
+
+// Small-size cut: at 16-24 px the handle merges with the seam, so drop it and
+// thicken the seam slightly - the mark stays legible.
+const SEAM_SMALL = 'M74 104 H182 A6 6 0 0 1 188 110 A6 6 0 0 1 182 116 H74 A6 6 0 0 1 68 110 A6 6 0 0 1 74 104 Z';
+const smallBody = `<path fill="currentColor" fill-rule="evenodd" d="${BODY} ${SEAM_SMALL}"/>`;
+writeSvg(`${BRAND}/mark-small.svg`, svgDoc(256, 256, smallBody.replace('currentColor', FOREST), null));
+
+// Generated TS geometry for the in-app SVG component - single source of truth.
+mkdirSync(`${ROOT}/src/components/brand`, { recursive: true });
+writeFileSync(
+  `${ROOT}/src/components/brand/markPaths.ts`,
+  `// Generated by scripts/build-brand-assets.mjs - do not edit by hand.\n` +
+    `export const MARK_BODY = ${JSON.stringify(BODY)};\n` +
+    `export const MARK_SEAM = ${JSON.stringify(SEAM)};\n` +
+    `export const MARK_HANDLE = ${JSON.stringify(HANDLE)};\n`,
+);
+console.log('ts  ', `${ROOT}/src/components/brand/markPaths.ts`);
+
+// ---------------------------------------------------------------------------
+// 2. Lockups
+// ---------------------------------------------------------------------------
+function horizontalLockup(markFill, textFill, background) {
+  const fontSize = 64;
+  const wm = wordmark(fontSize);
+  const markSize = 176;
+  const markScale = markSize / 256;
+  const gap = 36;
+  const padX = 40;
+  const padY = 40;
+  const height = markSize + padY * 2;
+  const width = Math.ceil(padX * 2 + markSize + gap + wm.width);
+  const markY = (height - markSize) / 2;
+  const textX = padX + markSize + gap - wm.x1;
+  const textY = height / 2 + wm.height / 2 - (wm.height / 2) + fontSize * 0.36;
+  const body = `${markGroup(markFill, `translate(${padX}, ${markY}) scale(${markScale})`)}
+    <path fill="${textFill}" d="${wm.d}" transform="translate(${textX}, ${textY})"/>`;
+  return { svg: svgDoc(width, height, body, background), width, height };
+}
+
+function stackedLockup(markFill, textFill, background) {
+  const fontSize = 56;
+  const wm = wordmark(fontSize);
+  const markSize = 176;
+  const markScale = markSize / 256;
+  const padY = 32;
+  const height = padY * 2 + markSize + 28 + wm.height;
+  const width = Math.ceil(Math.max(wm.width, markSize) + 80);
+  const markX = (width - markSize) / 2;
+  const textX = (width - wm.width) / 2 - wm.x1;
+  const textY = padY + markSize + 28 + wm.height;
+  const body = `${markGroup(markFill, `translate(${markX}, ${padY}) scale(${markScale})`)}
+    <path fill="${textFill}" d="${wm.d}" transform="translate(${textX}, ${textY})"/>`;
+  return { svg: svgDoc(width, height, body, background), width, height };
+}
+
+const lockH = horizontalLockup(FOREST, INK, null);
+const lockHWhite = horizontalLockup(WHITE, WHITE, FOREST);
+const lockHBlack = horizontalLockup('#000000', '#000000', null);
+const lockS = stackedLockup(FOREST, INK, null);
+writeSvg(`${BRAND}/lockup-horizontal.svg`, lockH.svg);
+writeSvg(`${BRAND}/lockup-horizontal-white.svg`, lockHWhite.svg);
+writeSvg(`${BRAND}/lockup-horizontal-black.svg`, lockHBlack.svg);
+writeSvg(`${BRAND}/lockup-stacked.svg`, lockS.svg);
+
+// ---------------------------------------------------------------------------
+// 3. App icons
+// ---------------------------------------------------------------------------
+function iconSvg({ background = FOREST, fill = WHITE, markRatio = 0.56, canvas = 1024, rounded = 0 }) {
+  const markSize = canvas * markRatio;
+  const scale = markSize / 256;
+  const offset = (canvas - markSize) / 2;
+  const bg = rounded
+    ? `<rect width="${canvas}" height="${canvas}" rx="${rounded}" fill="${background}"/>`
+    : `<rect width="${canvas}" height="${canvas}" fill="${background}"/>`;
+  return svgDoc(canvas, canvas, `${bg}${markGroup(fill, `translate(${offset}, ${offset}) scale(${scale})`)}`, null);
+}
+
+// Full app icon (iOS + Android fallback): forest field, white mark.
+writePng(`${BRAND}/icon.png`, iconSvg({}), 1024);
+// Android adaptive foreground: transparent, mark inside the safe zone.
+writePng(`${BRAND}/adaptive-foreground.png`, iconSvg({ background: null, markRatio: 0.42 }), 1024);
+// Android monochrome layer.
+writePng(`${BRAND}/adaptive-monochrome.png`, iconSvg({ background: null, fill: WHITE, markRatio: 0.42 }), 1024);
+// Favicon: rounded forest tile.
+writePng(`${BRAND}/favicon.png`, iconSvg({ canvas: 64, markRatio: 0.62, rounded: 14 }), 64);
+// Splash mark on the cream background.
+writePng(`${BRAND}/splash-icon.png`, iconSvg({ background: null, fill: FOREST, markRatio: 0.7, canvas: 512 }), 512);
+
+// ---------------------------------------------------------------------------
+// 4. Brand board
+// ---------------------------------------------------------------------------
+{
+  const W = 1400;
+  const H = 980;
+  const fontSize = 54;
+  const wm = wordmark(fontSize);
+  const wmX = 90;
+  const wmY = 190;
+
+  const swatch = (x, y, color, label, hex) => `
+    <rect x="${x}" y="${y}" width="150" height="96" rx="16" fill="${color}" stroke="#E8E8DD"/>
+    <text x="${x}" y="${y + 122}" font-family="Segoe UI" font-size="15" font-weight="600" fill="${INK}">${label}</text>
+    <text x="${x}" y="${y + 142}" font-family="Segoe UI" font-size="13" fill="${MUTED}">${hex}</text>`;
+
+  const iconCard = (x, y, label, pngPath, size = 150) => {
+    const b64 = readFileSync(pngPath).toString('base64');
+    return `
+    <g>
+      <image x="${x}" y="${y}" width="${size}" height="${size}" href="data:image/png;base64,${b64}"/>
+      <text x="${x}" y="${y + size + 22}" font-family="Segoe UI" font-size="13.5" fill="${MUTED}">${label}</text>
+    </g>`;
+  };
+
+  const smallTest = [16, 24, 32, 48]
+    .map((s, i) => {
+      const png = render(svgDoc(256, 256, markGroup(FOREST), null), s).toString('base64');
+      const x = 1010 + i * 92;
+      return `<g><image x="${x}" y="230" width="${s}" height="${s}" href="data:image/png;base64,${png}"/><text x="${x}" y="304" font-family="Segoe UI" font-size="12" fill="${MUTED}">${s}px</text></g>`;
+    })
+    .join('');
+
+  const mark512 = readFileSync(`${BRAND}/icon.png`).toString('base64');
+
+  const body = `
+    <text x="90" y="104" font-family="Segoe UI" font-size="36" font-weight="700" fill="${INK}">What's in My Fridge?</text>
+    <text x="90" y="134" font-family="Segoe UI" font-size="15" fill="${MUTED}">Brand board · v1.0 · forest, sage and warm cream</text>
+
+    <path fill="${FOREST}" d="${wm.d}" transform="translate(${wmX}, ${wmY})"/>
+    <text x="90" y="${wmY + 44}" font-family="Segoe UI" font-size="14" fill="${MUTED}">Primary wordmark - Manrope Bold, outlined</text>
+
+    <text x="90" y="330" font-family="Segoe UI" font-size="18" font-weight="600" fill="${INK}">The mark</text>
+    <g transform="translate(90, 352) scale(0.66)">${markGroup(FOREST)}</g>
+    <g transform="translate(200, 352) scale(0.66)">${markGroup('#000000')}</g>
+    <rect x="310" y="352" width="170" height="170" rx="24" fill="${FOREST}"/>
+    <g transform="translate(310, 352) scale(0.66)">${markGroup(WHITE)}</g>
+    <text x="90" y="552" font-family="Segoe UI" font-size="13.5" fill="${MUTED}">Primary</text>
+    <text x="200" y="552" font-family="Segoe UI" font-size="13.5" fill="${MUTED}">One colour</text>
+    <text x="310" y="552" font-family="Segoe UI" font-size="13.5" fill="${MUTED}">Reversed</text>
+
+    <text x="1010" y="196" font-family="Segoe UI" font-size="18" font-weight="600" fill="${INK}">Small sizes</text>
+    ${smallTest}
+
+    <text x="90" y="650" font-family="Segoe UI" font-size="18" font-weight="600" fill="${INK}">Palette</text>
+    ${swatch(90, 672, FOREST, 'Forest', FOREST)}
+    ${swatch(262, 672, SAGE, 'Sage', SAGE)}
+    ${swatch(434, 672, CREAM, 'Cream', CREAM)}
+    ${swatch(606, 672, ORANGE, 'Accent', ORANGE)}
+    ${swatch(778, 672, INK, 'Ink', INK)}
+
+    <text x="1010" y="650" font-family="Segoe UI" font-size="18" font-weight="600" fill="${INK}">App icon</text>
+    <image x="1010" y="672" width="150" height="150" href="data:image/png;base64,${mark512}"/>
+    ${iconCard(1180, 672, 'favicon 64', `${BRAND}/favicon.png`, 64)}
+
+    <text x="90" y="920" font-family="Segoe UI" font-size="13" fill="${MUTED}">Clear space around the mark: one handle-width on all sides · minimum size 16 px (use the small cut below 24 px) · never stretch, recolour outside the palette, or add effects.</text>
+    <text x="90" y="944" font-family="Segoe UI" font-size="13" fill="${MUTED}">Files: assets/brand/ · generated by scripts/build-brand-assets.mjs · the mark is a fridge: door seam and handle are true holes.</text>
+  `;
+
+  const boardSvg = svgDoc(W, H, body, CREAM);
+  writeSvg(`${BOARD}/brand-board.svg`, boardSvg);
+  writePng(`${BOARD}/brand-board.png`, boardSvg, W);
+}
+
+console.log('\nBrand assets built.');

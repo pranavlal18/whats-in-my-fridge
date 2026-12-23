@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { LogoMark } from '@/components/brand/LogoMark';
 import { ALLERGY_OPTIONS, CUISINE_OPTIONS, DIET_OPTIONS } from '@/features/profile/labels';
 import { useAppStore, type Allergy, type Cuisine, type Diet } from '@/store/appStore';
 import { radii, spacing } from '@/theme/spacing';
@@ -39,7 +40,7 @@ function WelcomeHero() {
 
       <View style={styles.heroCenter}>
         <View style={styles.fridgeCircle}>
-          <Refrigerator size={48} color={colors.forest} strokeWidth={1.5} />
+          <LogoMark size={62} color={colors.forest} />
         </View>
       </View>
 

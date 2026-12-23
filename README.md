@@ -64,6 +64,15 @@ npx expo run:android    # or run:ios on macOS
 The Milestone 3 preview is available inside the app at **My Fridge -> 3D button**.
 Its internals are untouched; it is mounted through `src/app/fridge-3d.tsx`.
 
+## Brand
+
+Logo, lockups, app icon and favicon live in `assets/brand/`, with a brand
+board and one-page guide in `design/branding/`. Regenerate everything with:
+
+```bash
+node scripts/build-brand-assets.mjs
+```
+
 ## Verification
 
 ```bash

@@ -13,10 +13,10 @@ import {
 } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Refrigerator } from 'lucide-react-native';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
+import { LogoMark } from '@/components/brand/LogoMark';
 import { useStoreHydrated } from '@/store/hydration';
 import { useTheme, ThemeProvider } from '@/theme/ThemeProvider';
 
@@ -25,7 +25,7 @@ function BrandSplash() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.background }}>
       <View style={{ width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest }}>
-        <Refrigerator size={30} color={colors.white} />
+        <LogoMark size={36} color={colors.white} />
       </View>
       <AppText variant="h3">What&apos;s in My Fridge?</AppText>
       <AppText variant="caption" color={colors.textSecondary}>

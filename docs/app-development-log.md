@@ -143,6 +143,19 @@ Note: the mockup image itself could only be supplied inline in chat (not
 readable as a file in this session), so these alignments follow the written
 descriptions of its screens.
 
+### Brand
+
+- Logo: a refrigerator mark whose door seam and handle are true holes
+  (concept A, chosen by the product owner).
+- Full kit in `assets/brand/`: colour/black/white marks, small-size cut,
+  horizontal and stacked lockups with the outlined Manrope wordmark,
+  1024 app icon, Android adaptive foreground + monochrome layers, 64 px
+  favicon and a 512 splash mark.
+- `design/branding/`: concept sheet, brand board and one-page guidelines.
+- `scripts/build-brand-assets.mjs` regenerates every asset - including the
+  in-app `markPaths.ts` - from a single geometry source.
+- App config now points at the new icon set.
+
 ## Next steps
 
 All planned stages (A-F) are complete. Remaining optional polish:
