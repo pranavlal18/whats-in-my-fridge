@@ -2,7 +2,12 @@ import { registerRootComponent } from 'expo';
 
 import App from './App';
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
+// three r188's CommonJS entry calls process.emitWarning(), which React
+// Native's partial `process` shim does not provide. Without this, any
+// require('three') throws "undefined is not a function" on Hermes.
+const proc = process as unknown as { emitWarning?: (...args: unknown[]) => void };
+if (typeof proc.emitWarning !== 'function') {
+  proc.emitWarning = () => {};
+}
+
 registerRootComponent(App);
