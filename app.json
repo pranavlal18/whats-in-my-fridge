@@ -1,9 +1,10 @@
 {
   "expo": {
-    "name": "fridge-3d-prototype",
-    "slug": "fridge-3d-prototype",
+    "name": "What's in My Fridge?",
+    "slug": "whats-in-my-fridge",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "whatsinmyfridge",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
@@ -22,7 +23,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-asset"
+      "expo-asset",
+      "expo-router",
+      "expo-font"
     ]
   }
 }
