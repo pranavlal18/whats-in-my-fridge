@@ -57,6 +57,16 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
 - Use Soon: "Use It Before You Lose It" with use-first/use-soon grouping,
   consumed/quantity/edit actions and rescue recipes.
 
+### Stage D - recipes
+
+- Discover screen: search, diet chips, filter sheet (cuisine, time,
+  difficulty, meal, cookable-only), "Cook with what you have" featured rail and
+  ten curated collections; respects diet preferences and allergies.
+- Recipe details: hero art, demo ratings clearly labelled, stats, serving-size
+  scaling with proportional ingredient quantities, available vs need-to-buy
+  split, favourite toggle, add-missing-to-shopping action.
+- Cooking mode: step-by-step cards with progress, tips, dots and prev/next.
+
 ## Current branch and commits
 
 - Branch: `feature/app-experience`

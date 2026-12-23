@@ -1,5 +1,5 @@
 import { Clock } from 'lucide-react-native';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { FoodArt } from '@/components/cards/FoodArt';
 import { AppText } from '@/components/ui/AppText';
 import { CATEGORY_META } from '@/adapters/inventoryAdapter';
@@ -14,7 +14,7 @@ type RecipeCardProps = {
   recipe: Recipe;
   match?: RecipeMatch;
   onPress: () => void;
-  width?: number;
+  width?: DimensionValue;
   compact?: boolean;
   style?: ViewStyle;
 };
