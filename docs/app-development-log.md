@@ -36,6 +36,27 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
 - Indian household seed inventory and shopping helpers.
 - Five-tab navigation: Home, Fridge, Recipes, Plan, Shopping.
 
+### Stage B - onboarding and home
+
+- Two-step onboarding: branded welcome hero, then diet/allergy/cuisine preferences
+  (all optional, persisted through the store).
+- Home dashboard: greeting header, notification/settings shortcuts, My Fridge
+  summary card (counts, quick add, scan, 3D fridge), "You can cook today"
+  recommendations with match percentages, quick bites, Use Soon rail, weekly
+  plan preview and shopping summary.
+
+### Stage C - inventory and ingredient workflows
+
+- My Fridge screen: search, storage filters (fridge/freezer/pantry), category
+  chips, list/grid toggle, expiry banner, per-row quantity steppers and an
+  app-owned detail sheet (quantity, category, date, removal).
+- Add Ingredient form: suggestions with category guessing, category/unit/storage
+  pickers, dates with quick options, validation, save to inventory.
+- Scan Ingredient: camera capture or gallery import, clearly-labelled
+  simulated recognition, fully editable review list before saving.
+- Use Soon: "Use It Before You Lose It" with use-first/use-soon grouping,
+  consumed/quantity/edit actions and rescue recipes.
+
 ## Current branch and commits
 
 - Branch: `feature/app-experience`

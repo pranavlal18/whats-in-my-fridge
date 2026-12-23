@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from './AppText';
@@ -13,10 +13,11 @@ type ScreenHeaderProps = {
   onBack?: () => void;
   right?: ReactNode;
   showBack?: boolean;
+  backIcon?: 'chevron' | 'close';
 };
 
 /** Consistent stack-screen header with back navigation. */
-export function ScreenHeader({ title, subtitle, onBack, right, showBack = true }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, onBack, right, showBack = true, backIcon = 'chevron' }: ScreenHeaderProps) {
   const router = useRouter();
   const { colors } = useTheme();
 
@@ -25,9 +26,9 @@ export function ScreenHeader({ title, subtitle, onBack, right, showBack = true }
       <View style={styles.left}>
         {showBack ? (
           <IconButton
-            accessibilityLabel="Go back"
+            accessibilityLabel={backIcon === 'close' ? 'Close' : 'Go back'}
             variant="plain"
-            icon={<ChevronLeft size={22} color={colors.text} />}
+            icon={backIcon === 'close' ? <X size={22} color={colors.text} /> : <ChevronLeft size={22} color={colors.text} />}
             onPress={() => (onBack ? onBack() : router.back())}
           />
         ) : null}
