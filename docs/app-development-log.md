@@ -77,6 +77,14 @@ Baseline: `c94c671` chore(fridge): checkpoint milestones 1-3
   manual add, edit sheet (name/quantity/unit/group), check/uncheck, delete,
   clear purchased or all, progress bar and a clearly-labelled demo rupee estimate.
 
+### Stage F - notifications and settings
+
+- Notification centre: all/unread filter, kind icons, read state, mark-all-read,
+  clear, relative timestamps, tap-through to related screens.
+- Profile & settings: household size, diet/allergy/cuisine editors, unit system,
+  appearance (system/light/dark with a real dark palette), notification toggle,
+  JSON backup via the native share sheet and a confirmed full reset.
+
 ## Current branch and commits
 
 - Branch: `feature/app-experience`
