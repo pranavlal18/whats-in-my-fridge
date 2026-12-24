@@ -3,33 +3,52 @@ import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import type { CompartmentConfig, PlacedItem } from '../../domain/types';
 import { FoodHitbox, FoodModel } from './FoodModel';
+import { FoodLabel } from './FoodLabel';
+import { UNIT_EDGES } from './FoodAssets';
+import { MODELS } from '../../domain/FoodRegistry';
 
 type FoodLayerProps = {
   placements: PlacedItem[];
   compartments: CompartmentConfig[];
   fridgeScene: THREE.Object3D;
   onSelect: (recordId: string) => void;
+  /** Record id to highlight. */
+  selectedId?: string | null;
+};
+
+/** Compartment parent key → GLTF pivot node name. */
+const PARENT_NODES: Record<string, string> = {
+  leftDoor: 'LeftDoorPivot',
+  rightDoor: 'RightDoorPivot',
+  vegetableDrawer: 'VegetableDrawerPivot',
+  freezerDrawer: 'FreezerDrawerPivot',
 };
 
 /**
- * Projects placement records into the 3D scene. Items in the main cavity are
- * positioned in world space; items in door racks are attached to their door
- * pivot so they swing with the door.
+ * Projects placement records into the 3D scene.
+ * - Shelf contents live in FridgeContentsRoot (fixed - never move).
+ * - Drawer and door contents are children of their pivots, expressed in the
+ *   pivot's local space, so they travel with the drawer/door.
  */
-export function FoodLayer({ placements, compartments, fridgeScene, onSelect }: FoodLayerProps) {
-  // Closed-pose inverse matrices for the door pivots (captured while the doors
-  // are at rest, i.e. before any animation runs).
+export function FoodLayer({ placements, compartments, fridgeScene, onSelect, selectedId = null }: FoodLayerProps) {
+  // Closed-pose matrices for the moving parents (captured while everything
+  // is at rest). The GLTF root carries a uniform 0.01 scale, so attached
+  // groups must compensate the inherited scale to render at true size.
   const pivotData = useMemo(() => {
-    const data: Record<string, { pivot: THREE.Object3D; inverse: THREE.Matrix4 }> = {};
-    for (const [parentKey, nodeName] of [
-      ['leftDoor', 'LeftDoorPivot'],
-      ['rightDoor', 'RightDoorPivot'],
-    ] as const) {
+    const data: Record<string, { pivot: THREE.Object3D; inverse: THREE.Matrix4; scaleCompensation: [number, number, number] }> = {};
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    for (const [parentKey, nodeName] of Object.entries(PARENT_NODES)) {
       const pivot = fridgeScene.getObjectByName(nodeName);
-      if (pivot) {
-        pivot.updateWorldMatrix(true, false);
-        data[parentKey] = { pivot, inverse: pivot.matrixWorld.clone().invert() };
-      }
+      if (!pivot) continue;
+      pivot.updateWorldMatrix(true, false);
+      pivot.matrixWorld.decompose(p, q, s);
+      data[parentKey] = {
+        pivot,
+        inverse: pivot.matrixWorld.clone().invert(),
+        scaleCompensation: [1 / s.x, 1 / s.y, 1 / s.z],
+      };
     }
     return data;
   }, [fridgeScene]);
@@ -47,28 +66,37 @@ export function FoodLayer({ placements, compartments, fridgeScene, onSelect }: F
     return true;
   });
 
-  const worldItems: PlacedItem[] = [];
-  const doorItems: Record<string, PlacedItem[]> = { leftDoor: [], rightDoor: [] };
+  const grouped: Record<string, PlacedItem[]> = { fridge: [] };
   for (const item of budgeted) {
     const parent = byId.get(item.compartmentId)?.parent ?? 'fridge';
-    if (parent === 'fridge') worldItems.push(item);
-    else doorItems[parent].push(item);
+    (grouped[parent] ??= []).push(item);
   }
 
   return (
     <>
-      {worldItems.map((item) => (
-        <FoodItem key={item.recordId} item={item} onSelect={onSelect} />
-      ))}
-      {(['leftDoor', 'rightDoor'] as const).map((doorKey) => {
-        const data = pivotData[doorKey];
-        if (!data) return null;
-        const v = new THREE.Vector3();
+      <group name="FridgeContentsRoot">
+        {grouped.fridge.map((item) => (
+          <FoodItem key={item.recordId} item={item} onSelect={onSelect} selected={item.recordId === selectedId} />
+        ))}
+      </group>
+      {Object.keys(pivotData).map((parentKey) => {
+        const data = pivotData[parentKey];
+        const items = grouped[parentKey] ?? [];
+        if (items.length === 0) return null;
         return (
-          <PivotChild key={doorKey} pivot={data.pivot}>
-            {doorItems[doorKey].map((item) => {
-              v.set(...item.position).applyMatrix4(data.inverse);
-              return <FoodItem key={item.recordId} item={item} position={[v.x, v.y, v.z]} onSelect={onSelect} />;
+          <PivotChild key={parentKey} pivot={data.pivot}>
+            {items.map((item) => {
+              const local = new THREE.Vector3(...item.position).applyMatrix4(data.inverse);
+              return (
+                <FoodItem
+                  key={item.recordId}
+                  item={item}
+                  position={[local.x, local.y, local.z]}
+                  groupScale={data.scaleCompensation}
+                  onSelect={onSelect}
+                  selected={item.recordId === selectedId}
+                />
+              );
             })}
           </PivotChild>
         );
@@ -91,20 +119,43 @@ function PivotChild({ pivot, children }: { pivot: THREE.Object3D; children: Reac
   return <group ref={ref}>{children}</group>;
 }
 
-function FoodItem({ item, position, onSelect }: { item: PlacedItem; position?: [number, number, number]; onSelect: (recordId: string) => void }) {
+function FoodItem({
+  item,
+  position,
+  groupScale,
+  onSelect,
+  selected,
+}: {
+  item: PlacedItem;
+  position?: [number, number, number];
+  groupScale?: [number, number, number];
+  onSelect: (recordId: string) => void;
+  selected?: boolean;
+}) {
   const pos = position ?? item.position;
   const rot = item.rotation.map((d) => (d * Math.PI) / 180) as [number, number, number];
+  const [w, h, d] = item.dimensions;
   return (
     <group
       position={pos}
       rotation={rot}
+      scale={groupScale ?? [1, 1, 1]}
+      userData={{ recordId: item.recordId }}
       onClick={(e) => {
         e.stopPropagation();
         onSelect(item.recordId);
       }}
     >
       <FoodModel modelKey={item.modelKey} size={item.dimensions} />
+      {MODELS[item.modelKey]?.labelable ? (
+        <FoodLabel text={item.label} category={MODELS[item.modelKey].category} size={item.dimensions} />
+      ) : null}
       <FoodHitbox dimensions={item.dimensions} />
+      {selected ? (
+        <lineSegments geometry={UNIT_EDGES} scale={[w * 1.12 + 0.004, h * 1.12 + 0.004, d * 1.12 + 0.004]}>
+          <lineBasicMaterial color="#3f6b8a" transparent opacity={0.85} />
+        </lineSegments>
+      ) : null}
     </group>
   );
 }

@@ -29,9 +29,15 @@ export function resolveVisual(record: IngredientRecord): ResolvedVisual {
   }
   const def = MODELS[modelKey] ?? MODELS[PLACEHOLDER_MODEL];
 
-  const dimensions: Vec3 = record.packageDimensions ?? def.dims;
+  // The visual is always the model's standard size (times the subtle
+  // quantity tier) - package dimensions never stretch or shrink it.
+  // packageDimensions only inform the capacity/volume estimate.
   const displayScale = quantityDisplayScale(record.quantity, record.unit);
-  const volume = record.estimatedVolume ?? dimensions[0] * dimensions[1] * dimensions[2] * def.fillFactor;
+  const dimensions: Vec3 = [def.dims[0] * displayScale, def.dims[1] * displayScale, def.dims[2] * displayScale];
+  const packageVolume = record.packageDimensions
+    ? record.packageDimensions[0] * record.packageDimensions[1] * record.packageDimensions[2] * 0.55
+    : undefined;
+  const volume = record.estimatedVolume ?? packageVolume ?? dimensions[0] * dimensions[1] * dimensions[2] * def.fillFactor;
 
   return {
     modelKey: def.key,
@@ -47,13 +53,13 @@ export function resolveVisual(record: IngredientRecord): ResolvedVisual {
 
 /**
  * Quantity grouping: one visual per record; bulk quantities grow the model
- * slightly instead of spawning one mesh per unit.
+ * only very slightly instead of spawning one mesh per unit.
  */
 export function quantityDisplayScale(quantity: number, unit: string): number {
   const count = unit === 'pcs' || unit === 'eggs' ? quantity : 1;
   if (count <= 3) return 1;
-  if (count <= 10) return 1.1;
-  return 1.15;
+  if (count <= 12) return 1.06;
+  return 1.1;
 }
 
 /** Effective AABB dimensions after display scaling. */

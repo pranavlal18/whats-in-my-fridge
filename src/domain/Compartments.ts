@@ -60,11 +60,11 @@ export const COMPARTMENTS: CompartmentConfig[] = [
   compartment({
     id: 'vegetable-drawer',
     name: 'Vegetable Drawer',
-    parent: 'fridge',
-    position: [0, 0.394, -0.086],
-    size: [0.39, 0.092, 0.148],
+    parent: 'vegetableDrawer',
+    position: [0, 0.392, -0.09],
+    size: [0.38, 0.088, 0.13],
     supportedCategories: ['vegetables', 'fruits'],
-    maxItemHeight: 0.085,
+    maxItemHeight: 0.08,
   }),
   compartment({
     id: 'door-rack-left-1',
@@ -123,9 +123,9 @@ export const COMPARTMENTS: CompartmentConfig[] = [
   compartment({
     id: 'freezer',
     name: 'Freezer',
-    parent: 'fridge',
-    position: [0, 0.185, -0.02],
-    size: [0.38, 0.26, 0.27],
+    parent: 'freezerDrawer',
+    position: [0, 0.16, -0.013],
+    size: [0.38, 0.21, 0.27],
     supportedCategories: ['frozen', 'seafood', 'meat', 'dairy', 'packaged'],
   }),
 ];

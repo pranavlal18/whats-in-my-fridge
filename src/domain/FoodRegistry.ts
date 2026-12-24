@@ -37,10 +37,16 @@ export type MaterialKey =
   | 'bottleBlue'
   | 'jarAmber'
   | 'capBlue'
-  | 'labelCream';
+  | 'labelCream'
+  | 'metalSteel'
+  | 'breadCrust'
+  | 'creamWhite'
+  | 'pouchGreen'
+  | 'sageGreen'
+  | 'bowlCream';
 
 export type FoodPart = {
-  shape: 'box' | 'sphere' | 'cylinder' | 'cone';
+  shape: 'box' | 'sphere' | 'cylinder' | 'cone' | 'pyramid';
   /** Primitive parameters: box/sphere {width,height,depth}; cylinder/cone {radius,height}. */
   args: Record<string, number>;
   position?: Vec3;
@@ -58,6 +64,8 @@ export type FoodModelDef = {
   fillFactor: number;
   parts: FoodPart[];
   rotation?: Vec3;
+  /** Generic packages get the inventory name printed on them. */
+  labelable?: boolean;
 };
 
 const MODEL_LIST: FoodModelDef[] = [
@@ -84,22 +92,21 @@ const MODEL_LIST: FoodModelDef[] = [
     ],
   },
   {
-    key: 'carrot', label: 'Carrot', category: 'vegetables', dims: [cm(3.5), cm(12), cm(3.5)], fillFactor: 0.35,
+    key: 'carrot', label: 'Carrot', category: 'vegetables', dims: [cm(18), cm(4), cm(4)], fillFactor: 0.35,
     parts: [
-      { shape: 'cone', args: { radius: cm(1.5), height: cm(9.6) }, position: [0, cm(-0.8), 0], rotation: [180, 0, 0], material: 'produceOrange' },
-      { shape: 'cone', args: { radius: cm(1.1), height: cm(5) }, position: [cm(0.5), cm(0.6), 0], rotation: [172, 0, 9], material: 'produceOrange' },
-      // leafy top
-      { shape: 'cone', args: { radius: cm(0.6), height: cm(3) }, position: [cm(-0.6), cm(5), 0], rotation: [15, 0, -18], material: 'leafGreen' },
-      { shape: 'cone', args: { radius: cm(0.6), height: cm(3.4) }, position: [cm(0.2), cm(5.1), 0], rotation: [-8, 0, 5], material: 'leafDark' },
-      { shape: 'cone', args: { radius: cm(0.5), height: cm(2.8) }, position: [cm(0.9), cm(5), 0], rotation: [12, 0, 22], material: 'leafGreen' },
+      { shape: 'cone', args: { radius: cm(1.7), height: cm(12) }, position: [cm(-1), 0, 0], rotation: [0, 0, -90], material: 'produceOrange' },
+      { shape: 'cone', args: { radius: cm(0.9), height: cm(3.6) }, position: [cm(5.8), 0, 0], rotation: [0, 0, -90], material: 'produceOrange' },
+      { shape: 'cone', args: { radius: cm(0.5), height: cm(3.5) }, position: [cm(-7.4), 0, 0], rotation: [0, 0, 96], material: 'leafGreen' },
+      { shape: 'cone', args: { radius: cm(0.5), height: cm(4) }, position: [cm(-7.5), cm(0.3), cm(0.3)], rotation: [8, 0, 88], material: 'leafDark' },
+      { shape: 'cone', args: { radius: cm(0.45), height: cm(3.2) }, position: [cm(-7.3), cm(-0.3), cm(-0.3)], rotation: [-8, 0, 102], material: 'leafGreen' },
     ],
   },
   {
-    key: 'cucumber', label: 'Cucumber', category: 'vegetables', dims: [cm(4), cm(11), cm(4)], fillFactor: 0.5,
+    key: 'cucumber', label: 'Cucumber', category: 'vegetables', dims: [cm(11), cm(4), cm(4)], fillFactor: 0.5,
     parts: [
-      { shape: 'cylinder', args: { radius: cm(1.9), height: cm(8.6) }, material: 'produceGreen' },
-      { shape: 'sphere', args: { width: cm(3.8), height: cm(3.8), depth: cm(3.8) }, position: [0, cm(4.3), 0], material: 'leafDark' },
-      { shape: 'sphere', args: { width: cm(3.4), height: cm(3.4), depth: cm(3.4) }, position: [0, cm(-4.3), 0], material: 'leafDark' },
+      { shape: 'cylinder', args: { radius: cm(1.9), height: cm(9) }, rotation: [0, 0, 90], material: 'produceGreen' },
+      { shape: 'sphere', args: { width: cm(3.8), height: cm(3.8), depth: cm(3.8) }, position: [cm(-4.5), 0, 0], material: 'leafDark' },
+      { shape: 'sphere', args: { width: cm(3.4), height: cm(3.4), depth: cm(3.4) }, position: [cm(4.5), 0, 0], material: 'leafDark' },
     ],
   },
   {
@@ -164,12 +171,12 @@ const MODEL_LIST: FoodModelDef[] = [
     ],
   },
   {
-    key: 'seafood_container', label: 'Seafood box', category: 'seafood', dims: [cm(16), cm(6), cm(12)], fillFactor: 0.5,
+    key: 'seafood_container', label: 'Seafood box', category: 'seafood', dims: [cm(25), cm(6), cm(15)], fillFactor: 0.5,
     parts: [
-      { shape: 'box', args: { width: cm(16), height: cm(4.6), depth: cm(12) }, position: [0, cm(-0.5), 0], material: 'plasticClear' },
-      { shape: 'sphere', args: { width: cm(9), height: cm(2.4), depth: cm(6) }, position: [0, cm(-1), 0], material: 'fishPink' },
-      { shape: 'box', args: { width: cm(16.5), height: cm(1.1), depth: cm(12.5) }, position: [0, cm(2.4), 0], material: 'plasticWhite' },
-      { shape: 'box', args: { width: cm(5), height: cm(1.6), depth: cm(0.2) }, position: [0, cm(2.4), cm(6.3)], material: 'labelCream' },
+      { shape: 'box', args: { width: cm(25), height: cm(4.6), depth: cm(15) }, position: [0, cm(-0.5), 0], material: 'plasticClear' },
+      { shape: 'sphere', args: { width: cm(14), height: cm(2.6), depth: cm(8) }, position: [0, cm(-1), 0], material: 'fishPink' },
+      { shape: 'box', args: { width: cm(25.5), height: cm(1.1), depth: cm(15.5) }, position: [0, cm(2.4), 0], material: 'plasticWhite' },
+      { shape: 'box', args: { width: cm(6), height: cm(1.6), depth: cm(0.2) }, position: [0, cm(2.4), cm(7.8)], material: 'labelCream' },
     ],
   },
   // --------------------------------------------------------------------- Meat
@@ -231,22 +238,33 @@ const MODEL_LIST: FoodModelDef[] = [
   {
     key: 'egg_carton', label: 'Egg carton', category: 'eggs', dims: [cm(30), cm(7), cm(11)], fillFactor: 0.5,
     parts: [
-      { shape: 'box', args: { width: cm(30), height: cm(4), depth: cm(11) }, position: [0, cm(-1.2), 0], material: 'eggCream' },
-      { shape: 'box', args: { width: cm(30), height: cm(3), depth: cm(11) }, position: [0, cm(2.3), 0], material: 'eggCream' },
-      { shape: 'box', args: { width: cm(30.2), height: cm(0.5), depth: cm(11.2) }, position: [0, cm(0.9), 0], material: 'labelCream' },
+      { shape: 'box', args: { width: cm(30), height: cm(1.6), depth: cm(11) }, position: [0, cm(-2.4), 0], material: 'eggCream' },
+      // individual eggs visible in the tray (2 rows x 3)
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(-9), cm(-0.5), cm(-2.6)], material: 'eggShell' },
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(0), cm(-0.5), cm(-2.6)], material: 'eggShell' },
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(9), cm(-0.5), cm(-2.6)], material: 'eggShell' },
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(-9), cm(-0.5), cm(2.6)], material: 'eggShell' },
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(0), cm(-0.5), cm(2.6)], material: 'eggShell' },
+      { shape: 'sphere', args: { width: cm(2.8), height: cm(3.6), depth: cm(2.8) }, position: [cm(9), cm(-0.5), cm(2.6)], material: 'eggShell' },
+      // lid leaning behind the tray
+      { shape: 'box', args: { width: cm(30), height: cm(2), depth: cm(11) }, position: [0, cm(2.6), cm(-4.6)], rotation: [-24, 0, 0], material: 'eggCream' },
     ],
   },
   // ------------------------------------------------- Storage & packaging
   {
-    key: 'food_container', label: 'Food container', category: 'leftovers', dims: [cm(12), cm(6), cm(9)], fillFactor: 0.55,
+    key: 'food_container', label: 'Food container', category: 'leftovers', dims: [cm(20), cm(8), cm(15)], fillFactor: 0.55, labelable: true,
     parts: [
-      { shape: 'box', args: { width: cm(12), height: cm(4.6), depth: cm(9) }, position: [0, cm(-0.4), 0], material: 'plasticClear' },
-      { shape: 'box', args: { width: cm(10.5), height: cm(2.6), depth: cm(7.5) }, position: [0, cm(-0.8), 0], material: 'labelCream' },
-      { shape: 'box', args: { width: cm(12.4), height: cm(1), depth: cm(9.4) }, position: [0, cm(2.4), 0], material: 'plasticWhite' },
+      { shape: 'box', args: { width: cm(19.6), height: cm(0.6), depth: cm(14.6) }, position: [0, cm(-3.7), 0], material: 'plasticClear' },
+      { shape: 'box', args: { width: cm(19.6), height: cm(7), depth: cm(0.6) }, position: [0, 0, cm(-7)], material: 'plasticClear' },
+      { shape: 'box', args: { width: cm(19.6), height: cm(7), depth: cm(0.6) }, position: [0, 0, cm(7)], material: 'plasticClear' },
+      { shape: 'box', args: { width: cm(0.6), height: cm(7), depth: cm(13.4) }, position: [cm(-9.5), 0, 0], material: 'plasticClear' },
+      { shape: 'box', args: { width: cm(0.6), height: cm(7), depth: cm(13.4) }, position: [cm(9.5), 0, 0], material: 'plasticClear' },
+      { shape: 'box', args: { width: cm(16), height: cm(3), depth: cm(11) }, position: [0, cm(-1.8), 0], material: 'labelCream' },
+      { shape: 'box', args: { width: cm(20.2), height: cm(0.8), depth: cm(15.2) }, position: [0, cm(3.9), 0], material: 'plasticWhite' },
     ],
   },
   {
-    key: 'sealed_container', label: 'Sealed container', category: 'packaged', dims: [cm(12), cm(7), cm(9)], fillFactor: 0.6,
+    key: 'sealed_container', label: 'Sealed container', category: 'packaged', dims: [cm(12), cm(7), cm(9)], fillFactor: 0.6, labelable: true,
     parts: [
       { shape: 'box', args: { width: cm(12), height: cm(5.8), depth: cm(9) }, position: [0, cm(-0.5), 0], material: 'plasticWhite' },
       { shape: 'box', args: { width: cm(12.4), height: cm(1.2), depth: cm(9.4) }, position: [0, cm(2.7), 0], material: 'plasticGrey' },
@@ -254,19 +272,19 @@ const MODEL_LIST: FoodModelDef[] = [
     ],
   },
   {
-    key: 'small_packet', label: 'Packet', category: 'packaged', dims: [cm(8), cm(2), cm(5)], fillFactor: 0.7,
+    key: 'small_packet', label: 'Packet', category: 'packaged', dims: [cm(8), cm(2), cm(5)], fillFactor: 0.7, labelable: true,
     parts: [
       { shape: 'box', args: { width: cm(8), height: cm(2), depth: cm(5) }, material: 'labelCream' },
       { shape: 'box', args: { width: cm(7.6), height: cm(0.6), depth: cm(4.6) }, position: [0, cm(0.8), 0], material: 'produceOrange' },
     ],
   },
   {
-    key: 'bottle', label: 'Bottle', category: 'liquids', dims: [cm(5), cm(18), cm(5)], fillFactor: 0.4,
+    key: 'bottle', label: 'Bottle', category: 'liquids', dims: [cm(5), cm(16), cm(5)], fillFactor: 0.4,
     parts: [
-      { shape: 'cylinder', args: { radius: cm(2.1), height: cm(13) }, position: [0, cm(-1.5), 0], material: 'jarAmber' },
-      { shape: 'sphere', args: { width: cm(4.6), height: cm(4), depth: cm(4.6) }, position: [0, cm(5), 0], material: 'jarAmber' },
-      { shape: 'cylinder', args: { radius: cm(0.8), height: cm(2) }, position: [0, cm(6.6), 0], material: 'jarAmber' },
-      { shape: 'cylinder', args: { radius: cm(1), height: cm(1.1) }, position: [0, cm(7.9), 0], material: 'capBlue' },
+      { shape: 'cylinder', args: { radius: cm(2.1), height: cm(11) }, position: [0, cm(-1.8), 0], material: 'jarAmber' },
+      { shape: 'sphere', args: { width: cm(4.6), height: cm(3.6), depth: cm(4.6) }, position: [0, cm(4), 0], material: 'jarAmber' },
+      { shape: 'cylinder', args: { radius: cm(0.8), height: cm(1.8) }, position: [0, cm(5.9), 0], material: 'jarAmber' },
+      { shape: 'cylinder', args: { radius: cm(1), height: cm(1) }, position: [0, cm(7.2), 0], material: 'capBlue' },
     ],
   },
   {
@@ -278,10 +296,81 @@ const MODEL_LIST: FoodModelDef[] = [
     ],
   },
   {
-    key: 'generic_placeholder', label: 'Unknown item', category: 'general', dims: [cm(8), cm(6), cm(6)], fillFactor: 0.6,
+    key: 'generic_placeholder', label: 'Unknown item', category: 'general', dims: [cm(8), cm(6), cm(6)], fillFactor: 0.6, labelable: true,
     parts: [
-      { shape: 'box', args: { width: cm(8), height: cm(6), depth: cm(6) }, material: 'plasticGrey' },
-      { shape: 'box', args: { width: cm(5.5), height: cm(2.4), depth: cm(0.2) }, position: [0, 0, cm(3.1)], material: 'labelCream' },
+      { shape: 'box', args: { width: cm(8), height: cm(6), depth: cm(6) }, material: 'plasticWhite' },
+      { shape: 'box', args: { width: cm(8.2), height: cm(1), depth: cm(6.2) }, position: [0, cm(2.6), 0], material: 'capBlue' },
+      { shape: 'box', args: { width: cm(5), height: cm(2.4), depth: cm(0.2) }, position: [0, cm(-0.4), cm(3.1)], material: 'labelCream' },
+    ],
+  },
+  {
+    key: 'bulk_sack', label: 'Bulk sack', category: 'packaged', dims: [cm(14), cm(20), cm(12)], fillFactor: 0.5, labelable: true,
+    parts: [
+      { shape: 'sphere', args: { width: cm(14), height: cm(16), depth: cm(12) }, position: [0, cm(-1.5), 0], material: 'labelCream' },
+      { shape: 'sphere', args: { width: cm(10), height: cm(6), depth: cm(9) }, position: [0, cm(-7), 0], material: 'labelCream' },
+      { shape: 'cone', args: { radius: cm(2.4), height: cm(3.4) }, position: [0, cm(8.4), 0], material: 'stemBrown' },
+      { shape: 'sphere', args: { width: cm(6), height: cm(3), depth: cm(5) }, position: [0, cm(7), 0], material: 'produceGreen' },
+    ],
+  },
+  {
+    key: 'pizza_box', label: 'Pizza box', category: 'frozen', dims: [cm(24), cm(4), cm(24)], fillFactor: 0.65, labelable: true,
+    parts: [
+      { shape: 'box', args: { width: cm(24), height: cm(4), depth: cm(24) }, material: 'labelCream' },
+      { shape: 'box', args: { width: cm(5), height: cm(0.3), depth: cm(3), }, position: [cm(2), cm(2.05), cm(8)], material: 'produceRed' },
+    ],
+  },
+  {
+    // Ported from the reference model library
+    key: 'milk_carton', label: 'Milk carton', category: 'dairy', dims: [cm(9), cm(20), cm(9)], fillFactor: 0.65, labelable: true,
+    parts: [
+      { shape: 'box', args: { width: cm(8.6), height: cm(15), depth: cm(8.6) }, position: [0, cm(-2.2), 0], material: 'dairyWhite' },
+      { shape: 'pyramid', args: { width: cm(8.6), height: cm(3.4), depth: cm(8.6) }, position: [0, cm(7), 0], rotation: [0, 45, 0], material: 'sageGreen' },
+      { shape: 'box', args: { width: cm(2.4), height: cm(0.8), depth: cm(2.4) }, position: [0, cm(8.9), 0], material: 'sageGreen' },
+    ],
+  },
+  {
+    key: 'curd_tub', label: 'Curd tub', category: 'dairy', dims: [cm(10), cm(8), cm(10)], fillFactor: 0.6, labelable: true,
+    parts: [
+      { shape: 'cylinder', args: { radius: cm(4.4), height: cm(6.6) }, position: [0, cm(-0.6), 0], material: 'dairyWhite' },
+      { shape: 'cylinder', args: { radius: cm(4.7), height: cm(1.1) }, position: [0, cm(3.2), 0], material: 'sageGreen' },
+    ],
+  },
+  {
+    key: 'tiffin_box', label: 'Tiffin box', category: 'leftovers', dims: [cm(14), cm(6), cm(11)], fillFactor: 0.6,
+    parts: [
+      { shape: 'box', args: { width: cm(13.5), height: cm(4.8), depth: cm(10.5) }, position: [0, cm(-0.4), 0], material: 'metalSteel' },
+      { shape: 'box', args: { width: cm(14), height: cm(1), depth: cm(11) }, position: [0, cm(2.4), 0], material: 'metalSteel' },
+      { shape: 'box', args: { width: cm(3), height: cm(0.8), depth: cm(0.8) }, position: [0, cm(1.6), cm(5.4)], material: 'plasticGrey' },
+    ],
+  },
+  {
+    key: 'bread_loaf', label: 'Bread loaf', category: 'packaged', dims: [cm(20), cm(10), cm(10)], fillFactor: 0.6, labelable: true,
+    parts: [
+      { shape: 'box', args: { width: cm(19.4), height: cm(7), depth: cm(9.4) }, position: [0, cm(-1.2), 0], material: 'breadCrust' },
+      { shape: 'sphere', args: { width: cm(19.4), height: cm(6), depth: cm(9.4) }, position: [0, cm(2.4), 0], material: 'breadCrust' },
+    ],
+  },
+  {
+    key: 'icecream_tub', label: 'Ice cream tub', category: 'frozen', dims: [cm(14), cm(10), cm(14)], fillFactor: 0.6, labelable: true,
+    parts: [
+      { shape: 'cylinder', args: { radius: cm(6.5), height: cm(8.4) }, position: [0, cm(-0.6), 0], material: 'creamWhite' },
+      { shape: 'cylinder', args: { radius: cm(6.9), height: cm(1.2) }, position: [0, cm(4.2), 0], material: 'produceOrange' },
+    ],
+  },
+  {
+    key: 'frozen_pouch', label: 'Frozen pouch', category: 'frozen', dims: [cm(16), cm(4), cm(12)], fillFactor: 0.6, labelable: true,
+    parts: [
+      { shape: 'box', args: { width: cm(15.6), height: cm(3.8), depth: cm(11.6) }, material: 'pouchGreen' },
+    ],
+  },
+  {
+    key: 'tomato_bowl', label: 'Tomato bowl', category: 'vegetables', dims: [cm(16), cm(7), cm(16)], fillFactor: 0.5,
+    parts: [
+      { shape: 'cylinder', args: { radius: cm(7), height: cm(3.6) }, position: [0, cm(-1.4), 0], material: 'bowlCream' },
+      { shape: 'sphere', args: { width: cm(4.6), height: cm(4.2), depth: cm(4.6) }, position: [0, cm(1.4), 0], material: 'produceRed' },
+      { shape: 'sphere', args: { width: cm(4), height: cm(3.6), depth: cm(4) }, position: [cm(-3.4), cm(1.2), cm(1.6)], material: 'produceRedDark' },
+      { shape: 'sphere', args: { width: cm(4.2), height: cm(3.8), depth: cm(4.2) }, position: [cm(3.2), cm(1.2), cm(1.2)], material: 'produceRed' },
+      { shape: 'sphere', args: { width: cm(3.8), height: cm(3.4), depth: cm(3.8) }, position: [cm(0.4), cm(1.2), cm(-3)], material: 'produceRedDark' },
     ],
   },
 ];
@@ -314,6 +403,13 @@ export const EXACT_MODELS: Record<string, string> = {
   prawns: 'prawn_cluster',
   chicken: 'chicken_portions',
   beef: 'meat_portion',
+  bread: 'bread_loaf',
+  'ice cream': 'icecream_tub',
+  curd: 'curd_tub',
+  'dosa batter': 'curd_tub',
+  tiffin: 'tiffin_box',
+  'frozen peas': 'frozen_pouch',
+  'milk carton': 'milk_carton',
 };
 
 /** Category defaults (level 2). */

@@ -73,7 +73,7 @@ export type CompartmentConfig = {
   id: string;
   name: string;
   /** Which space the compartment's coordinates belong to. */
-  parent: 'fridge' | 'leftDoor' | 'rightDoor';
+  parent: 'fridge' | 'leftDoor' | 'rightDoor' | 'vegetableDrawer' | 'freezerDrawer';
   /** Center of the usable box, in the parent's space (closed pose). */
   position: Vec3;
   /** Usable interior size. */
@@ -93,6 +93,8 @@ export type PlacedItem = {
   volume: number;
   /** Resolved visual model key (from the food registry). */
   modelKey: string;
+  /** Inventory display name (for on-package labels). */
+  label: string;
 };
 
 export type UnplacedItem = {

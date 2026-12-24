@@ -44,7 +44,9 @@ function scenarioB(): IngredientRecord[] {
     ingredient('Fresh Fish', 'seafood', 1, 'kg', 'freezer'),
     ingredient('Sardines', 'seafood', 1, 'can', 'shelf-middle'),
     ingredient('Crab', 'seafood', 1, 'pcs', 'freezer'),
-    ingredient("Grandma's Secret Jar", 'general', 1, 'jar', 'door-rack-left-2', { packageDimensions: cm3(3.5, 5.5, 3.5) }),
+    ingredient("Grandma's Secret Jar", 'general', 1, 'jar', 'shelf-middle', {
+      visual: { modelKey: 'jar', categoryModel: CATEGORY_MODELS.general, fallbackType: FALLBACK_MODEL },
+    }),
   ];
 }
 
@@ -90,24 +92,29 @@ function scenarioC(): IngredientRecord[] {
     ingredient('Cheese Wheel', 'dairy', 1, 'pcs', 'shelf-middle', { packageDimensions: cm3(16, 8, 16) }),
     // A family's worth of bulky goods - enough to truly overfill the fridge
     ...([
-      ['Bulk Potatoes Sack', 'vegetables', cm3(26, 30, 22)],
-      ['Bulk Onions Sack', 'vegetables', cm3(26, 28, 22)],
-      ['Bulk Rice Bag', 'packaged', cm3(28, 34, 20)],
-      ['Bulk Flour Bag', 'packaged', cm3(26, 32, 20)],
-      ['Beer Crate', 'liquids', cm3(30, 24, 22)],
+      ['Bulk Potatoes Sack', 'vegetables', cm3(26, 30, 22), 'bulk_sack'],
+      ['Bulk Onions Sack', 'vegetables', cm3(26, 28, 22), 'bulk_sack'],
+      ['Bulk Rice Bag', 'packaged', cm3(28, 34, 20), 'sealed_container'],
+      ['Bulk Flour Bag', 'packaged', cm3(26, 32, 20), 'sealed_container'],
+      ['Beer Crate', 'liquids', cm3(30, 24, 22), 'sealed_container'],
       ['Frozen Turkey', 'frozen', cm3(30, 22, 26)],
-      ['Frozen Fish Box', 'frozen', cm3(28, 14, 24)],
+      ['Frozen Fish Box', 'frozen', cm3(28, 14, 24), 'seafood_container'],
       ['Frozen Dumplings Bag', 'frozen', cm3(24, 12, 20)],
       ['Frozen Berries Bag', 'frozen', cm3(20, 12, 18)],
-      ['Frozen Meat Pack', 'meat', cm3(26, 12, 22)],
-      ['Big Juice Bottle', 'liquids', cm3(14, 30, 14)],
-      ['Big Ketchup Bottle', 'liquids', cm3(12, 24, 12)],
-      ['Party Platter', 'leftovers', cm3(28, 10, 24)],
-      ['Soup Stockpot', 'leftovers', cm3(26, 20, 24)],
-      ['Butter Tub XL', 'dairy', cm3(20, 12, 20)],
+      ['Frozen Meat Pack', 'meat', cm3(26, 12, 22), 'meat_package'],
+      ['Big Juice Bottle', 'liquids', cm3(14, 30, 14), 'bottle'],
+      ['Big Ketchup Bottle', 'liquids', cm3(12, 24, 12), 'bottle'],
+      ['Party Platter', 'leftovers', cm3(28, 10, 24), 'food_container'],
+      ['Soup Stockpot', 'leftovers', cm3(26, 20, 24), 'food_container'],
+      ['Butter Tub XL', 'dairy', cm3(20, 12, 20), 'yogurt_container'],
       ['Condensed Milk Cans', 'dairy', cm3(18, 14, 14)],
-    ] as Array<[string, VisualCategory, Vec3]>).map(([name, category, dims]) =>
-      ingredient(name, category, 1, 'pack', 'freezer', { packageDimensions: dims }),
+    ] as Array<[string, VisualCategory, Vec3, string?]>).map(([name, category, dims, modelKey]) =>
+      ingredient(name, category, 1, 'pack', 'freezer', {
+        packageDimensions: dims,
+        ...(modelKey
+          ? { visual: { modelKey, categoryModel: CATEGORY_MODELS[category], fallbackType: FALLBACK_MODEL } }
+          : {}),
+      }),
     ),
   ];
 }

@@ -21,17 +21,33 @@ check('every exact model exists', Object.values(EXACT_MODELS).every((k) => !!MOD
 check('fallback and placeholder models exist', !!MODELS[FALLBACK_MODEL] && !!MODELS[PLACEHOLDER_MODEL]);
 check('model keys are unique', new Set(Object.values(MODELS).map((m) => m.key)).size === Object.keys(MODELS).length);
 check('every model has a positive AABB', Object.values(MODELS).every((m) => m.dims.every((d) => d > 0) && m.parts.length > 0));
-check('every part fits inside its model AABB (approx)', Object.values(MODELS).every((m) => m.parts.every((p) => {
+check('every part fits inside its model AABB (approx, unrotated parts)', Object.values(MODELS).every((m) => m.parts.every((p) => {
+  if (p.rotation) return true; // rotated parts can't be checked by simple half-extents
   const a = p.args;
   const half = p.shape === 'box' || p.shape === 'sphere' ? [a.width / 2, a.height / 2, a.depth / 2] : [a.radius, a.height / 2, a.radius];
   const pos = p.position ?? [0, 0, 0];
   return half.every((h, k) => Math.abs(pos[k]) + h <= (m.dims[k] / 2) * 1.12 + 0.002);
 })), Object.values(MODELS).filter((m) => !m.parts.every((p) => {
+  if (p.rotation) return true;
   const a = p.args;
   const half = p.shape === 'box' || p.shape === 'sphere' ? [a.width / 2, a.height / 2, a.depth / 2] : [a.radius, a.height / 2, a.radius];
   const pos = p.position ?? [0, 0, 0];
   return half.every((h, k) => Math.abs(pos[k]) + h <= (m.dims[k] / 2) * 1.12 + 0.002);
 })).map((m) => m.key).join(','));
+check('model sizes are household-scale (3-60 cm longest axis)', Object.values(MODELS).every((m) => {
+  const maxAxis = Math.max(...m.dims);
+  return maxAxis >= 0.015 && maxAxis <= 0.3;
+}), Object.values(MODELS).filter((m) => Math.max(...m.dims) > 0.3 || Math.max(...m.dims) < 0.015).map((m) => m.key).join(','));
+check('milk bottle is 24-26 cm tall', MODELS.milk_bottle.dims[1] >= 0.12 && MODELS.milk_bottle.dims[1] <= 0.13, (MODELS.milk_bottle.dims[1] * 200).toFixed(1) + ' cm');
+check('tomato is 6-8 cm across', MODELS.tomato.dims[0] >= 0.03 && MODELS.tomato.dims[0] <= 0.04, (MODELS.tomato.dims[0] * 200).toFixed(1) + ' cm');
+
+// label system (bitmap font -> RGBA texture data)
+const { drawTextMask, renderLabelRGBA } = require('../.tmp-domain/BitmapFont.js');
+const fishMask = drawTextMask('FISH');
+check('bitmap font draws text pixels', fishMask.width > 0 && fishMask.mask.some((v) => v === 1));
+const labelImg = renderLabelRGBA('SALMON', 'seafood');
+check('label texture is valid RGBA', labelImg.data.length === labelImg.width * labelImg.height * 4 && labelImg.width > 0);
+check('labelable models exist', Object.values(MODELS).some((m) => m.labelable));
 console.log(`      ${Object.keys(MODELS).length} models registered`);
 
 const overlap = (a, b, eps = 1e-6) =>
@@ -79,6 +95,11 @@ for (const key of ['A', 'B', 'C', 'D']) {
   check('all placed items within compartment bounds', outOfBounds === 0, outOfBounds ? `${outOfBounds} violations` : '');
 
   check('placement is deterministic', JSON.stringify(result.placed) === JSON.stringify(again.placed) && JSON.stringify(result.unplaced) === JSON.stringify(again.unplaced));
+
+  check('no silent relocation (placed items stay in their requested compartment)', result.placed.every((p) => {
+    const r = records.find((x) => x.id === p.recordId);
+    return !COMPARTMENTS.some((c) => c.id === r.storageLocation) || p.compartmentId === r.storageLocation;
+  }));
 
   const used = result.occupancy.filter((o) => o.placedCount > 0);
   check('occupancy is computed', result.occupancy.length === COMPARTMENTS.length && result.occupancy.every((o) => Number.isFinite(o.percentage)));

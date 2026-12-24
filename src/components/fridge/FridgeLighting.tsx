@@ -12,7 +12,7 @@ export function FridgeLighting() {
       {/* Subtle cool fill from the opposite side */}
       <directionalLight position={[210, 130, 150]} intensity={0.3} color="#eef4ff" />
       {/* Interior light inside the cavity so shelves and food read against the liner */}
-      <pointLight position={[0, 0.8, 0.02]} intensity={0.1} distance={1.1} decay={2} color="#fff2df" />
+      <pointLight position={[0, 0.8, 0.02]} intensity={0.18} distance={1.1} decay={2} color="#fff2df" />
     </>
   );
 }

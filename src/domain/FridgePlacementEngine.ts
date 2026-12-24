@@ -40,50 +40,56 @@ export function computePlacements(records: IngredientRecord[], compartments: Com
     const itemVolume = visual.volume * visual.displayScale ** 3;
     const candidates = compatibleCompartments(compartments, record);
 
-    let spot: { compartmentId: string; position: Vec3 } | null = null;
-    let tooTall = false;
-    for (const comp of candidates) {
-      if (dims[1] > comp.size[1] - CLEARANCE) {
-        tooTall = true;
-        continue;
-      }
-      const space = spaces.get(comp.id)!;
-      const found = findSpot(comp, space.boxes, dims);
-      if (found) {
-        spot = { compartmentId: comp.id, position: found };
-        break;
-      }
+    if (candidates.length === 0) {
+      const requested = compartments.find((c) => c.id === record.storageLocation);
+      unplaced.push({
+        recordId: record.id,
+        status: 'overflow',
+        reason: requested
+          ? `Requested location "${requested.name}" does not support ${record.category} - pick another location`
+          : 'No compartment supports this category',
+      });
+      continue;
     }
 
+    // The user's explicit storage location is respected - no silent relocation.
+    const comp = candidates[0];
+    if (dims[1] > comp.size[1] - CLEARANCE) {
+      unplaced.push({
+        recordId: record.id,
+        status: 'overflow',
+        reason: `Too tall for "${comp.name}" (${(dims[1] * 200).toFixed(0)} cm needed) - pick another location`,
+      });
+      continue;
+    }
+    const space = spaces.get(comp.id)!;
+    const seed = record.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    const spot = findSpot(comp, space.boxes, dims, seed);
     if (!spot) {
       unplaced.push({
         recordId: record.id,
         status: 'overflow',
-        reason: candidates.length === 0
-          ? 'No compartment supports this category'
-          : tooTall && candidates.every((c) => dims[1] > c.size[1] - CLEARANCE)
-            ? 'Item is too tall for every compatible compartment'
-            : 'Compatible compartments are full',
+        reason: `"${comp.name}" is full - pick another location`,
       });
       continue;
     }
 
     const half: Vec3 = [dims[0] / 2, dims[1] / 2, dims[2] / 2];
-    const space = spaces.get(spot.compartmentId)!;
     space.boxes.push({
-      min: [spot.position[0] - half[0], spot.position[1] - half[1], spot.position[2] - half[2]],
-      max: [spot.position[0] + half[0], spot.position[1] + half[1], spot.position[2] + half[2]],
+      min: [spot[0] - half[0], spot[1] - half[1], spot[2] - half[2]],
+      max: [spot[0] + half[0], spot[1] + half[1], spot[2] + half[2]],
       recordId: record.id,
     });
     space.volume += itemVolume;
     placed.push({
       recordId: record.id,
-      compartmentId: spot.compartmentId,
-      position: spot.position,
+      compartmentId: comp.id,
+      position: spot,
       rotation: visual.rotation,
       dimensions: dims,
       volume: itemVolume,
       modelKey: visual.modelKey,
+      label: record.name,
     });
   }
 
@@ -101,18 +107,20 @@ export function computePlacements(records: IngredientRecord[], compartments: Com
   return { placed, unplaced, occupancy };
 }
 
-/** Preferred compartment first, then every other compatible one. */
+/**
+ * The requested compartment only (the user's explicit storage decision is
+ * never overridden). A record without a known requested compartment may use
+ * any compatible one.
+ */
 function compatibleCompartments(compartments: CompartmentConfig[], record: IngredientRecord): CompartmentConfig[] {
-  const compatible = compartments.filter((c) => c.supportedCategories === 'all' || c.supportedCategories.includes(record.category));
-  return [...compatible].sort((a, b) => {
-    const pa = a.id === record.storageLocation ? 0 : 1;
-    const pb = b.id === record.storageLocation ? 0 : 1;
-    return pa - pb;
-  });
+  const isCompatible = (c: CompartmentConfig) => c.supportedCategories === 'all' || c.supportedCategories.includes(record.category);
+  const requested = compartments.find((c) => c.id === record.storageLocation);
+  if (requested) return isCompatible(requested) ? [requested] : [];
+  return compartments.filter(isCompatible);
 }
 
-/** First free AABB position, scanning bottom→top, left→right, back→front. */
-function findSpot(comp: CompartmentConfig, boxes: OccupiedBox[], dims: Vec3): Vec3 | null {
+/** First free AABB position: bottom→top, front→back (items stay visible), left→right. */
+function findSpot(comp: CompartmentConfig, boxes: OccupiedBox[], dims: Vec3, seed = 0): Vec3 | null {
   const [w, h, d] = dims;
   const minX = comp.position[0] - comp.size[0] / 2 + w / 2;
   const maxX = comp.position[0] + comp.size[0] / 2 - w / 2;
@@ -128,8 +136,11 @@ function findSpot(comp: CompartmentConfig, boxes: OccupiedBox[], dims: Vec3): Ve
   }
   levels.sort((a, b) => a - b);
 
+  const stepsZ = Math.max(0, Math.floor((maxZ - minZ) / STEP + 1e-9));
+  const phase = Math.abs(seed) % 3; // stagger rows so items never line up perfectly
   for (const y of levels) {
-    for (let z = minZ; z <= maxZ + 1e-9; z += STEP) {
+    for (let zi = 0; zi <= stepsZ; zi++) {
+      const z = maxZ - (((zi + phase) % (stepsZ + 1)) * STEP);
       for (let x = minX; x <= maxX + 1e-9; x += STEP) {
         if (!collides(boxes, x, y, z, dims)) return [round(x), round(y), round(z)];
       }

@@ -23,17 +23,17 @@ function ControlButton({ label, onPress, wide }: { label: string; onPress: () =>
 /** Temporary debugging panel for Milestone 2 - replaced by real interactions later. */
 export function FridgeControls({ pose, onChange, onResetView }: FridgeControlsProps) {
   const set = (patch: Partial<FridgePose>) => onChange({ ...pose, ...patch });
-  const toggle = (key: keyof FridgePose) => onChange({ ...pose, [key]: !pose[key] });
+  const toggleDoor = (key: 'leftDoor' | 'rightDoor') => onChange({ ...pose, [key]: pose[key] > 0 ? 0 : 105 });
 
   return (
     <View style={styles.panel}>
       <View style={styles.row}>
-        <ControlButton label="Open Both Doors" onPress={() => set({ leftDoor: true, rightDoor: true })} />
-        <ControlButton label="Close Both Doors" onPress={() => set({ leftDoor: false, rightDoor: false })} />
+        <ControlButton label="Open Both Doors" onPress={() => set({ leftDoor: 105, rightDoor: 105 })} />
+        <ControlButton label="Close Both Doors" onPress={() => set({ leftDoor: 0, rightDoor: 0 })} />
       </View>
       <View style={styles.row}>
-        <ControlButton label={`Toggle Left Door · ${pose.leftDoor ? 'open' : 'closed'}`} onPress={() => toggle('leftDoor')} />
-        <ControlButton label={`Toggle Right Door · ${pose.rightDoor ? 'open' : 'closed'}`} onPress={() => toggle('rightDoor')} />
+        <ControlButton label={`Left Door · ${Math.round(pose.leftDoor)}°`} onPress={() => toggleDoor('leftDoor')} />
+        <ControlButton label={`Right Door · ${Math.round(pose.rightDoor)}°`} onPress={() => toggleDoor('rightDoor')} />
       </View>
       <View style={styles.row}>
         <ControlButton label="Open Freezer" onPress={() => set({ freezer: true })} />

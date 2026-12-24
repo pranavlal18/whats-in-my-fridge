@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import fridgeGltf from '../../../assets/3d/fridge/fridge.gltf.json';
 
-/** Which moving parts of the fridge are currently open. */
+/** Which moving parts of the fridge are open, and how far. */
 export type FridgePose = {
-  leftDoor: boolean;
-  rightDoor: boolean;
+  /** Door opening angle in degrees: 0 = closed, 105 = fully open. */
+  leftDoor: number;
+  rightDoor: number;
   freezer: boolean;
   vegetable: boolean;
 };
@@ -39,23 +40,23 @@ type FridgeMaterials = ReturnType<typeof createMaterials>;
 function createMaterials() {
   return {
     exterior: new THREE.MeshStandardMaterial({ color: '#f5f1e8', roughness: 0.45, metalness: 0.04 }),
-    interior: new THREE.MeshStandardMaterial({ color: '#d6d5d0', roughness: 0.7, metalness: 0 }),
+    interior: new THREE.MeshStandardMaterial({ color: '#cfcec9', roughness: 0.72, metalness: 0 }),
     silver: new THREE.MeshStandardMaterial({ color: '#c9ccd1', roughness: 0.35, metalness: 0.6 }),
     glass: new THREE.MeshPhysicalMaterial({
       color: '#d8e6ea',
       roughness: 0.12,
       metalness: 0,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.45,
       depthWrite: false,
       side: THREE.DoubleSide,
       ior: 1.45,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
     }),
-    rack: new THREE.MeshStandardMaterial({ color: '#e8ecec', roughness: 0.4, metalness: 0, transparent: true, opacity: 0.45 }),
+    rack: new THREE.MeshStandardMaterial({ color: '#e8ecec', roughness: 0.4, metalness: 0, transparent: true, opacity: 0.4 }),
     gasket: new THREE.MeshStandardMaterial({ color: '#303032', roughness: 0.9, metalness: 0 }),
-    drawer: new THREE.MeshStandardMaterial({ color: '#c9ced1', roughness: 0.35, metalness: 0, transparent: true, opacity: 0.65 }),
+    drawer: new THREE.MeshStandardMaterial({ color: '#c9ced1', roughness: 0.35, metalness: 0, transparent: true, opacity: 0.45 }),
     light: new THREE.MeshStandardMaterial({ color: '#fff8ee', emissive: '#fff6e8', emissiveIntensity: 1.2, roughness: 0.4 }),
   };
 }

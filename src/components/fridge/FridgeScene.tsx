@@ -13,19 +13,39 @@ const FREEZER_TRAVEL = 24.75;
 const VEGETABLE_TRAVEL = 18.75;
 
 const PIVOT_CONFIG = {
-  leftDoor: { name: 'LeftDoorPivot', kind: 'rotate', target: -OPEN_ANGLE },
-  rightDoor: { name: 'RightDoorPivot', kind: 'rotate', target: OPEN_ANGLE },
-  freezer: { name: 'FreezerDrawerPivot', kind: 'slide', target: FREEZER_TRAVEL },
-  vegetable: { name: 'VegetableDrawerPivot', kind: 'slide', target: VEGETABLE_TRAVEL },
+  leftDoor: { name: 'LeftDoorPivot', kind: 'rotate' },
+  rightDoor: { name: 'RightDoorPivot', kind: 'rotate' },
+  freezer: { name: 'FreezerDrawerPivot', kind: 'slide' },
+  vegetable: { name: 'VegetableDrawerPivot', kind: 'slide' },
 } as const;
 
 type PivotKey = keyof typeof PIVOT_CONFIG;
+
+export type InspectionMode = 'freezer' | 'vegetable' | null;
+
+type InspectionView = { target: [number, number, number]; distance: number; azimuth: number; elevation: number };
+
+/** Camera targets for compartment inspection (world units, drawer assumed open). */
+export const INSPECTION_VIEWS: Record<Exclude<InspectionMode, null>, InspectionView> = {
+  freezer: { target: [0, 0.14, 0.2], distance: 1.05, azimuth: -24, elevation: 38 },
+  vegetable: { target: [0, 0.39, 0.05], distance: 0.85, azimuth: -26, elevation: 32 },
+};
+
+const DEFAULT_AZIMUTH = -28;
+const DEFAULT_ELEVATION = 10;
+const MIN_ELEVATION = 2;
+const MAX_ELEVATION = 75;
+const MIN_AZIMUTH = -75;
+const MAX_AZIMUTH = 75;
 
 /** Imperative camera API shared between the Canvas and the touch overlay. */
 export type CameraRigApi = {
   rotate: (dx: number, dy: number) => void;
   pinch: (factor: number) => void;
   reset: () => void;
+  inspect: (view: InspectionView | null) => void;
+  /** Raycast at viewport coordinates; returns the tapped ingredient record id. */
+  pick: (x: number, y: number, width: number, height: number) => string | null;
 };
 
 type FridgeSceneProps = {
@@ -37,9 +57,21 @@ type FridgeSceneProps = {
   compartments?: CompartmentConfig[];
   /** Called with the record id when a food item is tapped. */
   onSelectIngredient?: (recordId: string) => void;
+  /** Active compartment inspection (drives the camera). */
+  inspection?: InspectionMode;
+  /** Highlighted ingredient record. */
+  selectedId?: string | null;
 };
 
-export function FridgeScene({ pose, resetSignal, placements, compartments = COMPARTMENTS, onSelectIngredient }: FridgeSceneProps) {
+export function FridgeScene({
+  pose,
+  resetSignal,
+  placements,
+  compartments = COMPARTMENTS,
+  onSelectIngredient,
+  inspection = null,
+  selectedId = null,
+}: FridgeSceneProps) {
   const [asset, setAsset] = useState<FridgeAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cameraApi = useRef<CameraRigApi | null>(null);
@@ -57,6 +89,11 @@ export function FridgeScene({ pose, resetSignal, placements, compartments = COMP
       alive = false;
     };
   }, []);
+
+  // Drive the camera between the default view and inspection views.
+  useEffect(() => {
+    cameraApi.current?.inspect(inspection ? INSPECTION_VIEWS[inspection] : null);
+  }, [inspection, asset]);
 
   if (error) {
     return (
@@ -80,7 +117,7 @@ export function FridgeScene({ pose, resetSignal, placements, compartments = COMP
       <Canvas
         shadows={false}
         frameloop="demand"
-        camera={{ fov: 30, near: 1, far: 4000, position: [140, 90, 240] }}
+        camera={{ fov: 30, near: 0.05, far: 50, position: [1, 0.8, 2] }}
         gl={{ antialias: false }}
       >
         <LowPowerDefaults />
@@ -88,17 +125,19 @@ export function FridgeScene({ pose, resetSignal, placements, compartments = COMP
         <FridgeLighting />
         <primitive object={asset.scene} />
         <PivotAnimator asset={asset} pose={pose} />
+        <InspectionVisibility asset={asset} inspection={inspection} />
         {placements && placements.length > 0 ? (
           <FoodLayer
             placements={placements}
             compartments={compartments}
             fridgeScene={asset.scene}
             onSelect={(recordId) => onSelectIngredient?.(recordId)}
+            selectedId={selectedId}
           />
         ) : null}
         <CameraDriver apiRef={cameraApi} center={asset.center} radius={asset.radius} />
       </Canvas>
-      <GestureOverlay apiRef={cameraApi} resetSignal={resetSignal} />
+      <GestureOverlay apiRef={cameraApi} resetSignal={resetSignal} onTap={(recordId) => onSelectIngredient?.(recordId)} />
     </View>
   );
 }
@@ -112,10 +151,35 @@ function LowPowerDefaults() {
   return null;
 }
 
+/**
+ * While inspecting the freezer, the tall front panel hides the contents from
+ * every usable camera angle, so it is hidden for the duration of the
+ * inspection only - never in the normal view - and restored on exit.
+ */
+function InspectionVisibility({ asset, inspection }: { asset: FridgeAsset; inspection: InspectionMode }) {
+  useEffect(() => {
+    const names = ['FreezerDrawerFront', 'FreezerDrawerHandle', 'FreezerDrawerMesh Front Inner'];
+    const objects = names
+      .map((name) => asset.scene.getObjectByName(name))
+      .filter((object): object is THREE.Object3D => !!object);
+    const inspecting = inspection === 'freezer';
+    objects.forEach((object) => {
+      object.visible = !inspecting;
+    });
+    return () => {
+      objects.forEach((object) => {
+        object.visible = true;
+      });
+    };
+  }, [asset, inspection]);
+  return null;
+}
+
 /** Damps each pivot toward its target pose; only requests frames while moving. */
 function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }) {
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef<Record<PivotKey, number>>({ leftDoor: 0, rightDoor: 0, freezer: 0, vegetable: 0 });
+  const frameDelta = useRef(1 / 60);
 
   const pivots = useMemo(() => {
     const map: Partial<Record<PivotKey, THREE.Object3D>> = {};
@@ -140,7 +204,12 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
       const pivot = pivots[key];
       if (!pivot) return;
       const config = PIVOT_CONFIG[key];
-      const target = pose[key] ? config.target : 0;
+      let target = 0;
+      if (key === 'leftDoor') target = -THREE.MathUtils.degToRad(Math.min(Math.max(pose.leftDoor, 0), 105));
+      else if (key === 'rightDoor') target = THREE.MathUtils.degToRad(Math.min(Math.max(pose.rightDoor, 0), 105));
+      else if (key === 'freezer') target = pose.freezer ? FREEZER_TRAVEL : 0;
+      else target = pose.vegetable ? VEGETABLE_TRAVEL : 0;
+
       const step = Math.min(frameDelta.current, 0.05);
       let next = THREE.MathUtils.damp(progress.current[key], target, 7, step);
       if (Math.abs(next - target) < 0.002) next = target;
@@ -155,7 +224,6 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
     if (moving) invalidate();
   };
 
-  const frameDelta = useRef(1 / 60);
   useFrame((_, delta) => {
     frameDelta.current = delta;
     drivePivots();
@@ -171,54 +239,144 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
   return null;
 }
 
+type CamState = { azimuth: number; elevation: number; distance: number; target: THREE.Vector3 };
+
 /** Owns the camera transform inside the Canvas and exposes it through apiRef. */
 function CameraDriver({ apiRef, center, radius }: { apiRef: React.RefObject<CameraRigApi | null>; center: [number, number, number]; radius: number }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
-  const state = useRef({ azimuth: -35, elevation: 20, zoom: 1 });
+  const target0 = useMemo(() => new THREE.Vector3(...center), [center]);
+
+  const fitDistance = () => {
+    // Two-axis fit from the real bounding sphere: vertical FOV for the
+    // height, horizontal (aspect-dependent) FOV for the open-door span.
+    const vFov = THREE.MathUtils.degToRad(camera.fov || 30);
+    const aspect = camera.aspect || 0.6;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const distV = radius / Math.tan(vFov / 2);
+    const distH = (radius * 0.8) / Math.tan(hFov / 2);
+    return Math.max(distV, distH) * 1.06;
+  };
+
+  const current = useRef<CamState>({
+    azimuth: DEFAULT_AZIMUTH,
+    elevation: DEFAULT_ELEVATION,
+    distance: fitDistance(),
+    target: target0.clone(),
+  });
+  const saved = useRef<CamState | null>(null);
+  const transition = useRef<CamState | null>(null);
+
+  const apply = () => {
+    const c = current.current;
+    const phi = THREE.MathUtils.degToRad(90 - c.elevation);
+    const theta = THREE.MathUtils.degToRad(c.azimuth);
+    camera.position.set(
+      c.target.x + c.distance * Math.sin(phi) * Math.sin(theta),
+      c.target.y + c.distance * Math.cos(phi),
+      c.target.z + c.distance * Math.sin(phi) * Math.cos(theta),
+    );
+    camera.lookAt(c.target);
+    invalidate();
+  };
+
+  const startTransition = (to: Partial<CamState>) => {
+    const c = current.current;
+    transition.current = {
+      azimuth: to.azimuth ?? c.azimuth,
+      elevation: to.elevation ?? c.elevation,
+      distance: to.distance ?? c.distance,
+      target: (to.target ?? c.target).clone(),
+    };
+    invalidate();
+  };
+
+  useFrame((_, delta) => {
+    const t = transition.current;
+    if (!t) return;
+    const d = Math.min(delta, 0.05);
+    const k = 6;
+    const c = current.current;
+    c.azimuth = THREE.MathUtils.damp(c.azimuth, t.azimuth, k, d);
+    c.elevation = THREE.MathUtils.damp(c.elevation, t.elevation, k, d);
+    c.distance = THREE.MathUtils.damp(c.distance, t.distance, k, d);
+    c.target.lerp(t.target, 1 - Math.exp(-k * d));
+    const done =
+      Math.abs(c.azimuth - t.azimuth) < 0.05 &&
+      Math.abs(c.elevation - t.elevation) < 0.05 &&
+      Math.abs(c.distance - t.distance) < 0.002 &&
+      c.target.distanceTo(t.target) < 0.001;
+    if (done) {
+      c.azimuth = t.azimuth;
+      c.elevation = t.elevation;
+      c.distance = t.distance;
+      c.target.copy(t.target);
+      transition.current = null;
+    }
+    apply();
+  });
 
   useEffect(() => {
-    const apply = () => {
-      const fov = THREE.MathUtils.degToRad(camera.fov || 30);
-      const fit = (radius / Math.tan(fov / 2)) * 1.18;
-      const dist = fit * state.current.zoom;
-      const phi = THREE.MathUtils.degToRad(90 - state.current.elevation);
-      const theta = THREE.MathUtils.degToRad(state.current.azimuth);
-      camera.position.set(
-        center[0] + dist * Math.sin(phi) * Math.sin(theta),
-        center[1] + dist * Math.cos(phi),
-        center[2] + dist * Math.sin(phi) * Math.cos(theta),
-      );
-      camera.lookAt(center[0], center[1], center[2]);
-      invalidate();
-    };
     apiRef.current = {
       rotate: (dx, dy) => {
-        state.current.azimuth = THREE.MathUtils.clamp(state.current.azimuth + dx * 0.3, -75, 75);
-        state.current.elevation = THREE.MathUtils.clamp(state.current.elevation - dy * 0.2, 2, 60);
+        transition.current = null; // a gesture takes over from any transition
+        const c = current.current;
+        c.azimuth = THREE.MathUtils.clamp(c.azimuth + dx * 0.3, MIN_AZIMUTH, MAX_AZIMUTH);
+        c.elevation = THREE.MathUtils.clamp(c.elevation - dy * 0.2, MIN_ELEVATION, MAX_ELEVATION);
         apply();
       },
       pinch: (factor) => {
-        state.current.zoom = THREE.MathUtils.clamp(state.current.zoom * factor, 0.6, 1.8);
+        transition.current = null;
+        const fit = fitDistance();
+        current.current.distance = THREE.MathUtils.clamp(current.current.distance * factor, fit * 0.45, fit * 2.2);
         apply();
       },
       reset: () => {
-        state.current = { azimuth: -35, elevation: 20, zoom: 1 };
-        apply();
+        saved.current = null;
+        startTransition({ azimuth: DEFAULT_AZIMUTH, elevation: DEFAULT_ELEVATION, distance: fitDistance(), target: target0 });
+      },
+      inspect: (view) => {
+        if (view) {
+          if (!saved.current) saved.current = { ...current.current, target: current.current.target.clone() };
+          startTransition({ azimuth: view.azimuth, elevation: view.elevation, distance: view.distance, target: new THREE.Vector3(...view.target) });
+        } else if (saved.current) {
+          const s = saved.current;
+          saved.current = null;
+          startTransition({ azimuth: s.azimuth, elevation: s.elevation, distance: s.distance, target: s.target.clone() });
+        }
+      },
+      pick: (x, y, width, height) => {
+        const raycaster = new THREE.Raycaster();
+        const ndc = new THREE.Vector2((x / width) * 2 - 1, -(y / height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(scene.children, true);
+        for (const hit of hits) {
+          let node: THREE.Object3D | null = hit.object;
+          while (node) {
+            const recordId = node.userData?.recordId as string | undefined;
+            if (recordId) return recordId;
+            node = node.parent;
+          }
+        }
+        return null;
       },
     };
     apply();
     return () => {
       apiRef.current = null;
     };
-  }, [apiRef, camera, center, radius, invalidate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiRef, camera, center, radius, invalidate, scene]);
 
   return null;
 }
 
-/** Transparent touch layer above the Canvas: one finger orbits, two pinch. */
-function GestureOverlay({ apiRef, resetSignal }: { apiRef: React.RefObject<CameraRigApi | null>; resetSignal: number }) {
+/** Transparent touch layer above the Canvas: one finger orbits, two pinch, a tap selects. */
+function GestureOverlay({ apiRef, resetSignal, onTap }: { apiRef: React.RefObject<CameraRigApi | null>; resetSignal: number; onTap?: (recordId: string) => void }) {
   const prev = useRef({ dx: 0, dy: 0, pinch: null as number | null });
+  const layout = useRef({ width: 0, height: 0 });
+  const startPos = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     apiRef.current?.reset();
@@ -229,8 +387,9 @@ function GestureOverlay({ apiRef, resetSignal }: { apiRef: React.RefObject<Camer
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (evt) => {
           prev.current = { dx: 0, dy: 0, pinch: null };
+          startPos.current = { x: evt.nativeEvent.locationX, y: evt.nativeEvent.locationY };
         },
         onPanResponderMove: (evt, gesture) => {
           const touches = evt.nativeEvent.touches;
@@ -248,11 +407,26 @@ function GestureOverlay({ apiRef, resetSignal }: { apiRef: React.RefObject<Camer
             apiRef.current?.rotate(dx, dy);
           }
         },
+        onPanResponderRelease: (_evt, gesture) => {
+          // A short, still press is a tap: raycast into the scene and select.
+          if (Math.abs(gesture.dx) < 8 && Math.abs(gesture.dy) < 8 && layout.current.width > 0) {
+            const recordId = apiRef.current?.pick(startPos.current.x, startPos.current.y, layout.current.width, layout.current.height);
+            if (recordId) onTap?.(recordId);
+          }
+        },
       }),
-    [apiRef],
+    [apiRef, onTap],
   );
 
-  return <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />;
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => {
+        layout.current = e.nativeEvent.layout;
+      }}
+      {...pan.panHandlers}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
