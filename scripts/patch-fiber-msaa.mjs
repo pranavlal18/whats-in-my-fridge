@@ -33,4 +33,32 @@ for (const file of files) {
     console.warn(`[patch-fiber-msaa] pattern not found in ${file} - fiber version changed?`);
   }
 }
+
+// expo-modules-core 58.2.4 compiles its worklets bridge against
+// react-native-worklets headers, but never defines the required
+// WORKLETS_STABLE_API_TARGET macro (worklets' own CMake defines it only for
+// its own library). Define it for the expo-modules-worklets target using the
+// installed worklets version so the C++ build can proceed.
+const workletsCmake = 'node_modules/expo-modules-core/android/cmake/worklets.cmake';
+if (fs.existsSync(workletsCmake)) {
+  let workletsVersion = '0.15.0';
+  try {
+    workletsVersion = JSON.parse(fs.readFileSync('node_modules/react-native-worklets/package.json', 'utf8')).version || workletsVersion;
+  } catch {
+    // Keep the fallback version.
+  }
+  const definition = `target_compile_definitions(expo-modules-worklets PRIVATE WORKLETS_STABLE_API_TARGET="${workletsVersion}")`;
+  let source = fs.readFileSync(workletsCmake, 'utf8');
+  if (source.includes('WORKLETS_STABLE_API_TARGET')) {
+    console.log('[patch-fiber-msaa] expo-modules worklets target already defined');
+  } else if (source.includes('use_expo_pch(expo-modules-worklets)')) {
+    source = source.replace('use_expo_pch(expo-modules-worklets)', `use_expo_pch(expo-modules-worklets)\n\n${definition}`);
+    fs.writeFileSync(workletsCmake, source);
+    console.log(`[patch-fiber-msaa] patched ${workletsCmake} (WORKLETS_STABLE_API_TARGET=${workletsVersion})`);
+    patchedAny = true;
+  } else {
+    console.warn('[patch-fiber-msaa] expo-modules worklets.cmake pattern not found - expo-modules-core version changed?');
+  }
+}
+
 if (!patchedAny) console.log('[patch-fiber-msaa] nothing to do');
