@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { BellRing, Gauge, Info, Leaf, RotateCcw, ShieldCheck, SunMoon, User, Users, UtensilsCrossed, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
@@ -38,11 +39,37 @@ export default function SettingsScreen() {
   const resetAppData = useAppStore((s) => s.resetAppData);
 
   const [sheet, setSheet] = useState<SheetKey>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
 
   const toggleIn = <T,>(list: T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
   const appearanceLabel: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' };
   const unitsLabel: Record<UnitSystem, string> = { metric: 'Metric', mixed: 'Mixed' };
+
+  const checkForUpdates = async () => {
+    if (!Updates.isEnabled) {
+      setUpdateStatus('OTA updates run in production builds. This environment loads code from the dev server.');
+      return;
+    }
+    setCheckingUpdate(true);
+    setUpdateStatus('Checking for updates…');
+    try {
+      const result = await Updates.checkForUpdateAsync();
+      if (result.isAvailable) {
+        setUpdateStatus('Update available — downloading…');
+        await Updates.fetchUpdateAsync();
+        setUpdateStatus('Update downloaded. Restarting…');
+        await Updates.reloadAsync();
+        return;
+      }
+      setUpdateStatus('You are up to date.');
+    } catch {
+      setUpdateStatus('Could not check for updates right now. Please try again later.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const backup = async () => {
     const state = useAppStore.getState();
@@ -284,6 +311,20 @@ export default function SettingsScreen() {
                 Demo build: recipes, ratings, prices and recognition results are illustrative. Expiry reminders reflect only the dates you enter and are not
                 food-safety advice.
               </AppText>
+              <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+                <Button
+                  label={checkingUpdate ? 'Checking…' : 'Check for updates'}
+                  variant="secondary"
+                  loading={checkingUpdate}
+                  disabled={checkingUpdate}
+                  onPress={checkForUpdates}
+                />
+                {updateStatus ? (
+                  <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
+                    {updateStatus}
+                  </AppText>
+                ) : null}
+              </View>
             </View>
           ) : null}
         </View>
