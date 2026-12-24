@@ -34,7 +34,16 @@ type FoodLabelProps = {
 };
 
 export function FoodLabel({ text, category, size }: FoodLabelProps) {
-  const texture = useMemo(() => getLabelTexture(text, category), [text, category]);
+  // Isolate texture failures to this label: a device whose GL stack rejects
+  // the DataTexture should lose the label, not the whole 3D scene.
+  const texture = useMemo(() => {
+    try {
+      return getLabelTexture(text, category);
+    } catch {
+      return null;
+    }
+  }, [text, category]);
+  if (!texture) return null;
   const image = texture.image as { width: number; height: number };
   const aspect = image.width / image.height;
   const maxWidth = size[0] * 0.8;

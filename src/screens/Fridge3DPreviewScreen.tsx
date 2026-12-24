@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Component, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -56,6 +56,23 @@ function LazyFridgeScene({
       selectedId={selectedId}
     />
   );
+}
+
+/**
+ * Catches render-time failures from the GL stack so a device-specific 3D
+ * problem shows the inventory fallback instead of exiting the app.
+ */
+class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('[Fridge3D] scene failed to start:', error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 const SCENARIOS: { key: ScenarioKey; label: string }[] = [
@@ -241,14 +258,26 @@ export function Fridge3DPreviewScreen({
         <View style={styles.content}>
           {tab === '3D' ? (
             <View style={styles.fill}>
-              <LazyFridgeScene
-                pose={pose}
-                resetSignal={resetSignal}
-                placements={result.placed}
-                onSelectIngredient={selectIngredient}
-                inspection={inspection}
-                selectedId={selectedId}
-              />
+              <SceneErrorBoundary
+                fallback={
+                  <View style={styles.sceneFallback}>
+                    <Text style={styles.sceneFallbackTitle}>The 3D view couldn&apos;t start on this device.</Text>
+                    <Text style={styles.sceneFallbackText}>Your inventory is safe — open the list to browse everything.</Text>
+                    <Pressable style={styles.sceneFallbackButton} onPress={() => setTab('List')} accessibilityRole="button">
+                      <Text style={styles.sceneFallbackButtonText}>Open inventory list</Text>
+                    </Pressable>
+                  </View>
+                }
+              >
+                <LazyFridgeScene
+                  pose={pose}
+                  resetSignal={resetSignal}
+                  placements={result.placed}
+                  onSelectIngredient={selectIngredient}
+                  inspection={inspection}
+                  selectedId={selectedId}
+                />
+              </SceneErrorBoundary>
               {tooltip ? (
                 <View style={styles.tooltip} pointerEvents="none">
                   <Text style={styles.tooltipText}>{tooltip}</Text>
@@ -359,6 +388,23 @@ const styles = StyleSheet.create({
   chipTextActive: { color: '#ffffff' },
   content: { flex: 1 },
   fill: { flex: 1 },
+  sceneFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+  },
+  sceneFallbackTitle: { fontSize: 16, fontWeight: '700', color: '#252A27', textAlign: 'center' },
+  sceneFallbackText: { fontSize: 13, color: '#6b675f', textAlign: 'center' },
+  sceneFallbackButton: {
+    marginTop: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: '#245C45',
+  },
+  sceneFallbackButtonText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
   inspectRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
   inspectButton: {
     flexGrow: 1,
