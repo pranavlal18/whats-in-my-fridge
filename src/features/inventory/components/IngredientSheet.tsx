@@ -7,7 +7,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Stepper } from '@/components/ui/Stepper';
 import { TextField } from '@/components/ui/TextField';
 import { AppText } from '@/components/ui/AppText';
-import { CATEGORY_META, addDaysIso, daysUntil, humanizeDays } from '@/adapters/inventoryAdapter';
+import { CATEGORY_META, addDaysIso, datesOutOfOrder, daysUntil, humanizeDays, isUsableDateString } from '@/adapters/inventoryAdapter';
 import { useAppStore } from '@/store/appStore';
 import { APP_CATEGORIES } from '@/features/inventory/types';
 import { spacing } from '@/theme/spacing';
@@ -41,8 +41,12 @@ export function IngredientSheet({ itemId, onClose }: IngredientSheetProps) {
 
   const saveDate = () => {
     const trimmed = dateText.trim();
-    if (trimmed.length > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      Alert.alert('Invalid date', 'Use the format YYYY-MM-DD, for example 2026-12-31.');
+    if (!isUsableDateString(trimmed)) {
+      Alert.alert('Invalid date', 'Enter a real date as YYYY-MM-DD, for example 2026-12-31.');
+      return;
+    }
+    if (datesOutOfOrder(item.purchaseDate, trimmed)) {
+      Alert.alert('Check dates', 'The use-by date is before the purchase date for this item.');
       return;
     }
     updateIngredient(item.id, { expiryDate: trimmed || undefined });

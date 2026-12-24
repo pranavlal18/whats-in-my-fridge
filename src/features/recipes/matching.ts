@@ -1,5 +1,5 @@
 import { normalizeIngredientName } from '../../adapters/inventoryAdapter';
-import type { Allergy, Diet } from '../../store/appStore';
+import type { Allergy, Cuisine, Diet } from '../../store/appStore';
 import type { DietFilter, Recipe, RecipeFilters, RecipeMatch } from './types';
 
 /**
@@ -18,6 +18,106 @@ const SOY = ['soy', 'tofu'];
 function hits(name: string, terms: string[]): boolean {
   const n = normalizeIngredientName(name);
   return terms.some((t) => n === t || n.includes(t));
+}
+
+export type InventoryQuantity = { name: string; quantity: number; unit: string };
+
+type QuantityTotals = {
+  massG: number;
+  volumeMl: number;
+  count: number;
+  byUnit: Map<string, number>;
+};
+
+const MASS_TO_G: Record<string, number> = {
+  g: 1,
+  gram: 1,
+  grams: 1,
+  kg: 1000,
+  kilogram: 1000,
+  kilograms: 1000,
+};
+
+const VOLUME_TO_ML: Record<string, number> = {
+  ml: 1,
+  millilitre: 1,
+  millilitres: 1,
+  milliliter: 1,
+  milliliters: 1,
+  l: 1000,
+  litre: 1000,
+  litres: 1000,
+  liter: 1000,
+  liters: 1000,
+  tsp: 5,
+  teaspoon: 5,
+  teaspoons: 5,
+  tbsp: 15,
+  tablespoon: 15,
+  tablespoons: 15,
+  cup: 240,
+  cups: 240,
+  'cup grated': 240,
+  'cups cooked': 240,
+};
+
+const COUNT_UNITS = new Set(['pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'egg', 'eggs']);
+
+function normalizeUnit(unit: string): string {
+  const clean = unit.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (COUNT_UNITS.has(clean)) return 'pcs';
+  return clean;
+}
+
+function buildQuantityTotals(items: Iterable<InventoryQuantity>): Map<string, QuantityTotals> {
+  const totals = new Map<string, QuantityTotals>();
+  for (const item of items) {
+    const key = normalizeIngredientName(item.name);
+    const unit = normalizeUnit(item.unit);
+    const quantity = Number.isFinite(item.quantity) ? item.quantity : 0;
+    const entry = totals.get(key) ?? { massG: 0, volumeMl: 0, count: 0, byUnit: new Map() };
+    entry.byUnit.set(unit, (entry.byUnit.get(unit) ?? 0) + quantity);
+    if (MASS_TO_G[unit]) entry.massG += quantity * MASS_TO_G[unit];
+    if (VOLUME_TO_ML[unit]) entry.volumeMl += quantity * VOLUME_TO_ML[unit];
+    if (unit === 'pcs') entry.count += quantity;
+    totals.set(key, entry);
+  }
+  return totals;
+}
+
+function quantitySatisfies(ingredient: Recipe['ingredients'][number], totals: Map<string, QuantityTotals>): boolean {
+  const entry = totals.get(normalizeIngredientName(ingredient.name));
+  if (!entry) return false;
+  const unit = normalizeUnit(ingredient.unit);
+  const required = ingredient.quantity;
+  if (MASS_TO_G[unit]) return entry.massG + 1e-9 >= required * MASS_TO_G[unit];
+  if (VOLUME_TO_ML[unit]) return entry.volumeMl + 1e-9 >= required * VOLUME_TO_ML[unit];
+  if (unit === 'pcs') return entry.count + 1e-9 >= required;
+  const sameUnit = entry.byUnit.get(unit);
+  if (sameUnit !== undefined) return sameUnit + 1e-9 >= required;
+  // Incompatible systems (e.g. cups of rice vs a kg bag): presence is the
+  // best available signal, so keep the previous behaviour for those units.
+  return true;
+}
+
+export function matchesPreferredCuisine(recipe: Recipe, preferred: Cuisine[] | undefined): boolean {
+  if (!preferred || preferred.length === 0) return false;
+  return preferred.some((cuisine) => {
+    switch (cuisine) {
+      case 'indian':
+        return recipe.cuisine.includes('Indian');
+      case 'south-indian':
+        return recipe.cuisine === 'South Indian';
+      case 'north-indian':
+        return recipe.cuisine === 'North Indian';
+      case 'continental':
+        return recipe.cuisine === 'Continental';
+      case 'asian':
+        return recipe.cuisine === 'Asian';
+      default:
+        return false;
+    }
+  });
 }
 
 export function recipeHasEgg(recipe: Recipe): boolean {
@@ -77,12 +177,22 @@ export function recipeTotalMinutes(recipe: Recipe): number {
   return recipe.prepMin + recipe.cookMin;
 }
 
-/** Match a recipe against the names currently in the inventory. */
-export function matchRecipe(recipe: Recipe, inventoryNames: Iterable<string>, soonNames: Set<string> = new Set()): RecipeMatch {
+/** Match a recipe against the inventory. When quantities are supplied, convertible units must also meet the required amount. */
+export function matchRecipe(
+  recipe: Recipe,
+  inventoryNames: Iterable<string>,
+  soonNames: Set<string> = new Set(),
+  inventoryQuantities?: Iterable<InventoryQuantity>,
+): RecipeMatch {
   const availableSet = new Set(Array.from(inventoryNames, normalizeIngredientName));
+  const totals = inventoryQuantities ? buildQuantityTotals(inventoryQuantities) : null;
   const required = recipe.ingredients.filter((i) => !i.optional);
-  const available = required.filter((i) => availableSet.has(normalizeIngredientName(i.name)));
-  const missing = required.filter((i) => !availableSet.has(normalizeIngredientName(i.name)));
+  const isAvailable = (ingredient: Recipe['ingredients'][number]) => {
+    if (!availableSet.has(normalizeIngredientName(ingredient.name))) return false;
+    return totals ? quantitySatisfies(ingredient, totals) : true;
+  };
+  const available = required.filter(isAvailable);
+  const missing = required.filter((ingredient) => !isAvailable(ingredient));
   const usesSoon = available.filter((i) => soonNames.has(normalizeIngredientName(i.name))).length;
 
   return {
@@ -130,7 +240,7 @@ function timeFilterApplies(recipe: Recipe, filter: RecipeFilters['time']): boole
 export function filterRecipes(
   recipes: Recipe[],
   filters: RecipeFilters,
-  opts: { diet: Diet | null; allergies: Allergy[]; inventoryNames: Iterable<string> },
+  opts: { diet: Diet | null; allergies: Allergy[]; inventoryNames: Iterable<string>; inventoryQuantities?: Iterable<InventoryQuantity> },
 ): Recipe[] {
   const names = Array.from(opts.inventoryNames);
   const query = filters.search.trim().toLowerCase();
@@ -143,7 +253,7 @@ export function filterRecipes(
     if (filters.difficulty !== 'All' && recipe.difficulty !== filters.difficulty) return false;
     if (filters.mealType !== 'All' && !recipe.mealTypes.includes(filters.mealType)) return false;
     if (!timeFilterApplies(recipe, filters.time)) return false;
-    if (filters.onlyCookable && matchRecipe(recipe, names).missingCount > 0) return false;
+    if (filters.onlyCookable && matchRecipe(recipe, names, new Set<string>(), opts.inventoryQuantities).missingCount > 0) return false;
     if (query.length > 0) {
       const haystack = [recipe.title, recipe.description, ...recipe.tags, ...recipe.ingredients.map((i) => i.name)]
         .join(' ')
@@ -158,18 +268,26 @@ export function filterRecipes(
 export function recommendRecipes(
   recipes: Recipe[],
   inventoryNames: Iterable<string>,
-  opts: { diet: Diet | null; allergies: Allergy[]; soonNames?: Set<string>; limit?: number },
+  opts: {
+    diet: Diet | null;
+    allergies: Allergy[];
+    soonNames?: Set<string>;
+    limit?: number;
+    preferredCuisines?: Cuisine[];
+    inventoryQuantities?: Iterable<InventoryQuantity>;
+  },
 ): Array<{ recipe: Recipe; match: RecipeMatch }> {
   const names = Array.from(inventoryNames);
   const soon = opts.soonNames ?? new Set<string>();
   return recipes
     .filter((r) => !conflictsWithDiet(r, opts.diet) && !conflictsWithAllergies(r, opts.allergies))
-    .map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon) }))
+    .map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon, opts.inventoryQuantities) }))
     .sort(
       (a, b) =>
         a.match.missingCount - b.match.missingCount ||
         b.match.usesSoon - a.match.usesSoon ||
         b.match.matchPercent - a.match.matchPercent ||
+        Number(matchesPreferredCuisine(b.recipe, opts.preferredCuisines)) - Number(matchesPreferredCuisine(a.recipe, opts.preferredCuisines)) ||
         b.recipe.rating - a.recipe.rating,
     )
     .slice(0, opts.limit ?? 10);
@@ -203,12 +321,12 @@ export const RECIPE_GROUP_LABELS: Record<RecipeGroupKey, { title: string; subtit
 export function groupRecipes(
   recipes: Recipe[],
   inventoryNames: Iterable<string>,
-  opts: { diet: Diet | null; allergies: Allergy[]; soonNames?: Set<string> },
+  opts: { diet: Diet | null; allergies: Allergy[]; soonNames?: Set<string>; inventoryQuantities?: Iterable<InventoryQuantity> },
 ): Array<{ key: RecipeGroupKey; recipes: Array<{ recipe: Recipe; match: RecipeMatch }> }> {
   const names = Array.from(inventoryNames);
   const soon = opts.soonNames ?? new Set<string>();
   const eligible = recipes.filter((r) => !conflictsWithDiet(r, opts.diet) && !conflictsWithAllergies(r, opts.allergies));
-  const withMatch = eligible.map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon) }));
+  const withMatch = eligible.map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon, opts.inventoryQuantities) }));
 
   const groups: Array<{ key: RecipeGroupKey; items: Array<{ recipe: Recipe; match: RecipeMatch }> }> = [
     { key: 'allAvailable', items: withMatch.filter((x) => x.match.missingCount === 0) },

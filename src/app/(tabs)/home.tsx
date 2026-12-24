@@ -55,8 +55,16 @@ export default function HomeScreen() {
   const inventoryNames = useMemo(() => inventory.map((i) => i.name), [inventory]);
 
   const recommendations = useMemo(
-    () => recommendRecipes(RECIPES, inventoryNames, { diet: preferences.diet, allergies: preferences.allergies, soonNames, limit: 8 }),
-    [inventoryNames, preferences.diet, preferences.allergies, soonNames],
+    () =>
+      recommendRecipes(RECIPES, inventoryNames, {
+        diet: preferences.diet,
+        allergies: preferences.allergies,
+        soonNames,
+        limit: 8,
+        preferredCuisines: preferences.cuisines,
+        inventoryQuantities: inventory,
+      }),
+    [inventory, inventoryNames, preferences.diet, preferences.allergies, preferences.cuisines, soonNames],
   );
 
   const quickRecipes = useMemo(
@@ -76,7 +84,7 @@ export default function HomeScreen() {
       .sort((a, b) => a.day - b.day);
   }, [planner]);
 
-  const unread = notifications.filter((n) => !n.read).length;
+  const unread = preferences.notificationsEnabled ? notifications.filter((n) => !n.read).length : 0;
   const remainingShopping = shopping.filter((i) => !i.checked).length;
   const attention = soon.length;
 

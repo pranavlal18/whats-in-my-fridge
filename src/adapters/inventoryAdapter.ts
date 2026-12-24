@@ -186,6 +186,26 @@ export function daysUntil(dateIso?: string): number | null {
   return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
 
+/** Strict YYYY-MM-DD validation (rejects impossible dates like 2026-02-31). */
+export function isValidDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** Empty dates are allowed; non-empty dates must be real calendar dates. */
+export function isUsableDateString(value?: string): boolean {
+  return !value || isValidDateString(value);
+}
+
+/** True when both dates are valid and expiry is before purchase. */
+export function datesOutOfOrder(purchaseDate?: string, expiryDate?: string): boolean {
+  if (!purchaseDate || !expiryDate) return false;
+  if (!isValidDateString(purchaseDate) || !isValidDateString(expiryDate)) return false;
+  return expiryDate < purchaseDate;
+}
+
 export function expiryStatus(days: number | null): ExpiryStatus {
   if (days === null) return 'none';
   if (days < 0) return 'expired';

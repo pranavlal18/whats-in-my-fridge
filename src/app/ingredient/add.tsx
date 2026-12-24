@@ -9,7 +9,7 @@ import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TextField } from '@/components/ui/TextField';
-import { CATEGORY_META, addDaysIso, todayIso } from '@/adapters/inventoryAdapter';
+import { CATEGORY_META, addDaysIso, datesOutOfOrder, isUsableDateString, todayIso } from '@/adapters/inventoryAdapter';
 import { guessCategory, suggestIngredients } from '@/features/inventory/ingredientCatalog';
 import { APP_CATEGORIES, UNITS, type AppCategory, type StorageZone } from '@/features/inventory/types';
 import { useAppStore } from '@/store/appStore';
@@ -35,7 +35,7 @@ export default function AddIngredientScreen() {
   const [errors, setErrors] = useState<{ name?: string; quantity?: string }>({});
 
   const suggestions = suggestIngredients(name);
-  const dateValid = (value: string) => value.length === 0 || /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const dateValid = (value: string) => isUsableDateString(value);
 
   const onChangeName = (value: string) => {
     setName(value);
@@ -67,7 +67,7 @@ export default function AddIngredientScreen() {
     router.back();
   };
 
-  const dateError = !dateValid(expiryDate) || !dateValid(purchaseDate);
+  const dateError = !dateValid(expiryDate) || !dateValid(purchaseDate) || datesOutOfOrder(purchaseDate, expiryDate);
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -195,7 +195,7 @@ export default function AddIngredientScreen() {
           </View>
           {dateError ? (
             <AppText variant="caption" color={colors.redDeep}>
-              Dates must look like YYYY-MM-DD.
+              Enter real YYYY-MM-DD dates, with the use-by date on or after the purchase date.
             </AppText>
           ) : null}
 

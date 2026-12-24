@@ -4,6 +4,8 @@ import type { Recipe } from '@/features/recipes/types';
  * Illustrative recipe catalogue for the demo build.
  * Ingredient quantities are per `servings` and scale in the UI.
  * Ratings are demo data, not real reviews.
+ * Recipes may carry a local `image` asset; when omitted, the UI uses the
+ * designed FoodPlate fallback (see assets/food/README.md).
  */
 
 export const RECIPES: Recipe[] = [

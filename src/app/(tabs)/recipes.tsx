@@ -54,18 +54,38 @@ export default function RecipesScreen() {
   const soonNames = useMemo(() => new Set(soonIngredients(inventory).map((i) => i.name)), [inventory]);
 
   const filtered = useMemo(
-    () => filterRecipes(RECIPES, filters, { diet: preferences.diet, allergies: preferences.allergies, inventoryNames }),
-    [filters, preferences.diet, preferences.allergies, inventoryNames],
+    () =>
+      filterRecipes(RECIPES, filters, {
+        diet: preferences.diet,
+        allergies: preferences.allergies,
+        inventoryNames,
+        inventoryQuantities: inventory,
+      }),
+    [filters, inventory, preferences.diet, preferences.allergies, inventoryNames],
   );
 
   const groups = useMemo(
-    () => groupRecipes(RECIPES, inventoryNames, { diet: preferences.diet, allergies: preferences.allergies, soonNames }),
-    [inventoryNames, preferences.diet, preferences.allergies, soonNames],
+    () =>
+      groupRecipes(RECIPES, inventoryNames, {
+        diet: preferences.diet,
+        allergies: preferences.allergies,
+        soonNames,
+        inventoryQuantities: inventory,
+      }),
+    [inventory, inventoryNames, preferences.diet, preferences.allergies, soonNames],
   );
 
   const featured = useMemo(
-    () => recommendRecipes(RECIPES, inventoryNames, { diet: preferences.diet, allergies: preferences.allergies, soonNames, limit: 5 }),
-    [inventoryNames, preferences.diet, preferences.allergies, soonNames],
+    () =>
+      recommendRecipes(RECIPES, inventoryNames, {
+        diet: preferences.diet,
+        allergies: preferences.allergies,
+        soonNames,
+        limit: 5,
+        preferredCuisines: preferences.cuisines,
+        inventoryQuantities: inventory,
+      }),
+    [inventory, inventoryNames, preferences.diet, preferences.allergies, preferences.cuisines, soonNames],
   );
 
   const anyFilterActive =

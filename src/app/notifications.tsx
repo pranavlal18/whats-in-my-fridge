@@ -31,6 +31,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const notifications = useAppStore((s) => s.notifications);
+  const notificationsEnabled = useAppStore((s) => s.preferences.notificationsEnabled);
   const markRead = useAppStore((s) => s.markNotificationRead);
   const markAllRead = useAppStore((s) => s.markAllNotificationsRead);
   const clearAll = useAppStore((s) => s.clearNotifications);
@@ -63,6 +64,14 @@ export default function NotificationsScreen() {
           </View>
         }
       />
+
+      {!notificationsEnabled ? (
+        <View style={[styles.pausedBanner, { backgroundColor: colors.orangeSoft, borderColor: colors.orange }]}>
+          <AppText variant="smallMedium" color={colors.orangeDeep} style={{ flex: 1 }}>
+            Notifications are paused in Settings. Existing notifications remain below.
+          </AppText>
+        </View>
+      ) : null}
 
       <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
         <SegmentedControl<'all' | 'unread'>
@@ -118,6 +127,13 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pausedBanner: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+  },
   content: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,

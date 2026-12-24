@@ -13,7 +13,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -24,8 +24,8 @@ import { SearchBar } from '@/components/ui/SearchBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Sheet } from '@/components/ui/Sheet';
 import { getRecipe, RECIPES } from '@/data/recipes';
-import { RecipeCard } from '@/features/recipes/components/RecipeCard';
-import { matchRecipe, recipeTotalMinutes } from '@/features/recipes/matching';
+import { filterRecipes, matchRecipe, matchesPreferredCuisine, recipeTotalMinutes } from '@/features/recipes/matching';
+import type { RecipeFilters } from '@/features/recipes/types';
 import { scaleQuantity } from '@/features/recipes/format';
 import { aggregateMissingItems, groupForName } from '@/features/shopping/shoppingUtils';
 import { DAY_SHORT, currentWeekKey, dayDate, shiftWeek, weekRangeLabel, weekTitle } from '@/features/planner/week';
@@ -51,6 +51,7 @@ export default function PlanScreen() {
   const addShoppingItems = useAppStore((s) => s.addShoppingItems);
   const addNotification = useAppStore((s) => s.addNotification);
   const inventory = useAppStore((s) => s.inventory);
+  const preferences = useAppStore((s) => s.preferences);
 
   const [weekKey, setWeekKey] = useState(currentWeekKey());
   const [selectedDay, setSelectedDay] = useState(() => {
@@ -77,13 +78,29 @@ export default function PlanScreen() {
   const plannedCount = weekEntries.length;
 
   const pickerRecipes = useMemo(() => {
-    const q = pickerQuery.trim().toLowerCase();
-    return RECIPES.filter((r) => q.length === 0 || `${r.title} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase().includes(q)).slice(0, 12);
-  }, [pickerQuery]);
+    const filters: RecipeFilters = {
+      search: pickerQuery,
+      cuisine: 'All',
+      diet: 'All',
+      time: 'Any',
+      difficulty: 'All',
+      mealType: 'All',
+      onlyCookable: false,
+    };
+    const eligible = filterRecipes(RECIPES, filters, {
+      diet: preferences.diet,
+      allergies: preferences.allergies,
+      inventoryNames,
+      inventoryQuantities: inventory,
+    });
+    return [...eligible]
+      .sort((a, b) => Number(matchesPreferredCuisine(b, preferences.cuisines)) - Number(matchesPreferredCuisine(a, preferences.cuisines)))
+      .slice(0, 12);
+  }, [inventory, inventoryNames, pickerQuery, preferences.allergies, preferences.cuisines, preferences.diet]);
 
   const assign = (recipeId: string) => {
     if (!picker) return;
-    setMeal(weekKey, picker.day, picker.slot, { recipeId });
+    setMeal(weekKey, picker.day, picker.slot, { recipeId, servings: preferences.householdSize });
     setPicker(null);
     setPickerQuery('');
   };
@@ -92,7 +109,7 @@ export default function PlanScreen() {
     const missingEntries: Array<{ name: string; quantity: number; unit: string; recipeId: string }> = [];
     for (const entry of weekEntries) {
       const recipe = entry.recipe!;
-      const match = matchRecipe(recipe, inventoryNames);
+      const match = matchRecipe(recipe, inventoryNames, new Set<string>(), inventory);
       const servings = entry.meal.servings ?? recipe.servings;
       for (const ing of match.missing) {
         missingEntries.push({
@@ -228,7 +245,11 @@ export default function PlanScreen() {
               }}
             >
               <View style={[styles.slotIcon, { backgroundColor: recipe ? colors.forestTint : colors.surfaceMuted }]}>
-                <Icon size={17} color={recipe ? colors.forest : colors.textSecondary} />
+                {recipe?.image ? (
+                  <Image source={recipe.image} style={styles.slotImage} resizeMode="cover" accessibilityLabel={recipe.title} />
+                ) : (
+                  <Icon size={17} color={recipe ? colors.forest : colors.textSecondary} />
+                )}
               </View>
               <View style={{ flex: 1, gap: 1 }}>
                 <AppText variant="caption" color={colors.textSecondary}>
@@ -315,7 +336,7 @@ export default function PlanScreen() {
         <SearchBar value={pickerQuery} onChangeText={setPickerQuery} placeholder="Search recipes" />
         <ScrollView style={{ marginTop: spacing.md, maxHeight: 420 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
           {pickerRecipes.map((recipe) => {
-            const match = matchRecipe(recipe, inventoryNames);
+            const match = matchRecipe(recipe, inventoryNames, new Set<string>(), inventory);
             return (
               <Pressable
                 key={recipe.id}
@@ -325,6 +346,9 @@ export default function PlanScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
+                {recipe.image ? (
+                  <Image source={recipe.image} style={styles.pickerImage} resizeMode="cover" accessibilityLabel={recipe.title} />
+                ) : null}
                 <View style={{ flex: 1, gap: 1 }}>
                   <AppText variant="smallMedium">{recipe.title}</AppText>
                   <AppText variant="caption" color={colors.textSecondary}>
@@ -427,6 +451,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  slotImage: {
+    width: '100%',
+    height: '100%',
+  },
+  pickerImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
   },
   pickerRow: {
     flexDirection: 'row',

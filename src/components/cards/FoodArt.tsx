@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Salad } from 'lucide-react-native';
 import type { ComponentType, ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { FoodPlate } from './FoodPlate';
 import type { FoodTint } from '@/theme/colors';
@@ -15,6 +15,8 @@ type FoodArtProps = {
   title?: string;
   subtitle?: string;
   icon?: IconComponent;
+  /** Local photo asset. When supplied, it covers the tile; otherwise the vector plate fallback is used. */
+  image?: ImageSourcePropType;
   height?: number;
   rounded?: number;
   seed?: string;
@@ -27,7 +29,16 @@ type FoodArtProps = {
  * locally, so each dish gets a warm, editorial gradient tile with a category
  * icon and soft shapes - never a grey placeholder.
  */
-export function FoodArt({ tint, title, subtitle, icon: Icon = Salad, height = 140, rounded = radii.lg, seed, style, children }: FoodArtProps) {
+export function FoodArt({ tint, title, subtitle, icon: Icon = Salad, image, height = 140, rounded = radii.lg, seed, style, children }: FoodArtProps) {
+  if (image) {
+    return (
+      <View style={[{ height, borderRadius: rounded, overflow: 'hidden' }, style]}>
+        <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={title} />
+        {children}
+      </View>
+    );
+  }
+
   return (
     <LinearGradient
       colors={[tint.soft, tint.base]}

@@ -47,10 +47,17 @@ export default function UseSoonScreen() {
 
   const rescueRecipes = useMemo(
     () =>
-      recommendRecipes(RECIPES, inventoryNames, { diet: preferences.diet, allergies: preferences.allergies, soonNames, limit: 12 })
+      recommendRecipes(RECIPES, inventoryNames, {
+        diet: preferences.diet,
+        allergies: preferences.allergies,
+        soonNames,
+        limit: 12,
+        preferredCuisines: preferences.cuisines,
+        inventoryQuantities: inventory,
+      })
         .filter((entry) => entry.match.usesSoon > 0)
         .slice(0, 6),
-    [inventoryNames, preferences.diet, preferences.allergies, soonNames],
+    [inventory, inventoryNames, preferences.diet, preferences.allergies, preferences.cuisines, soonNames],
   );
 
   const useFirst = soon.filter((i) => urgencyRank(i) <= 1);

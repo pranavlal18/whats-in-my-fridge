@@ -1,3 +1,4 @@
+import type { ImageSourcePropType } from 'react-native';
 import type { AppCategory } from '../inventory/types';
 import type { Diet, Allergy, Cuisine } from '@/store/appStore';
 
@@ -33,6 +34,12 @@ export type Recipe = {
   tags: string[];
   /** Tint family used by the designed food-art fallback. */
   tint: AppCategory;
+  /**
+   * Optional locally bundled food photo. When present it replaces the
+   * designed FoodPlate fallback in cards, details, and planner thumbnails.
+   * Omit for the vector fallback; never use random remote URLs.
+   */
+  image?: ImageSourcePropType;
   /** Clearly-demo rating data. */
   rating: number;
   ratingCount: number;

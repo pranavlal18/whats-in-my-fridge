@@ -6,7 +6,7 @@
  * expiry urgency, shopping merges and planner weeks - no UI required.
  */
 
-import { normalizeIngredientName, expiryStatus, daysUntil, humanizeDays } from '../src/adapters/inventoryAdapter';
+import { normalizeIngredientName, expiryStatus, daysUntil, humanizeDays, isValidDateString, isUsableDateString, datesOutOfOrder } from '../src/adapters/inventoryAdapter';
 import {
   aggregateMissingItems,
   demoPriceFor,
@@ -15,6 +15,7 @@ import {
   conflictsWithAllergies,
   conflictsWithDiet,
   matchRecipe,
+  matchesPreferredCuisine,
   recipeTotalMinutes,
 } from '../src/features/recipes/matching';
 import { getRecipe, RECIPES } from '../src/data/recipes';
@@ -49,6 +50,11 @@ check('5 days is fresh', expiryStatus(5) === 'fresh');
 check('no date is none', expiryStatus(null) === 'none');
 check('invalid date parses to null', daysUntil('not-a-date') === null);
 check('humanize today', humanizeDays(0) === 'Use today');
+check('real leap date is valid', isValidDateString('2024-02-29'));
+check('impossible calendar date is rejected', !isValidDateString('2026-02-31'));
+check('empty date is usable', isUsableDateString(''));
+check('expiry before purchase is out of order', datesOutOfOrder('2026-12-10', '2026-12-09'));
+check('same-day expiry is in order', !datesOutOfOrder('2026-12-10', '2026-12-10'));
 
 console.log('\nRecipe matching');
 const fullKitchen = ['Paneer', 'Onion', 'Tomato', 'Green chilli', 'Turmeric powder', 'Cumin seeds', 'Cooking oil', 'Salt'];
@@ -58,6 +64,21 @@ check('Paneer Bhurji fully matched', fullMatch.missingCount === 0 && fullMatch.m
 const partial = matchRecipe(bhurji, ['Paneer', 'Onion']);
 check('partial match counts missing', partial.missingCount === 6);
 check('optional ingredients never counted missing', !partial.missing.some((i) => i.name === 'Coriander'));
+const insufficientPaneer = matchRecipe(bhurji, ['Paneer'], new Set<string>(), [{ name: 'Paneer', quantity: 50, unit: 'g' }]);
+check('insufficient quantity counts as missing', !insufficientPaneer.available.some((i) => i.name === 'Paneer'));
+const sufficientPaneer = matchRecipe(bhurji, ['Paneer'], new Set<string>(), [{ name: 'Paneer', quantity: 250, unit: 'g' }]);
+check('sufficient quantity counts as available', sufficientPaneer.available.some((i) => i.name === 'Paneer'));
+const bananaSmoothie = getRecipe('banana-smoothie')!;
+const lowMilk = matchRecipe(bananaSmoothie, ['Banana', 'Milk'], new Set<string>(), [
+  { name: 'Banana', quantity: 1, unit: 'pieces' },
+  { name: 'Milk', quantity: 200, unit: 'ml' },
+]);
+check('volume conversion marks low milk missing', lowMilk.missing.some((i) => i.name === 'Milk'));
+const enoughMilk = matchRecipe(bananaSmoothie, ['Banana', 'Milk'], new Set<string>(), [
+  { name: 'Banana', quantity: 1, unit: 'pieces' },
+  { name: 'Milk', quantity: 1, unit: 'litre' },
+]);
+check('volume conversion accepts a litre of milk', !enoughMilk.missing.some((i) => i.name === 'Milk'));
 
 console.log('\nDiet and allergy rules');
 const eggCurry = getRecipe('egg-curry')!;
@@ -69,6 +90,10 @@ check('Paneer Bhurji triggers dairy allergy', conflictsWithAllergies(bhurji, ['d
 check('Egg Curry does not trigger dairy allergy', !conflictsWithAllergies(eggCurry, ['dairy']));
 check('Fried Rice triggers soy allergy', conflictsWithAllergies(friedRice, ['soy']));
 check('non-vegetarian diet has no conflicts', RECIPES.every((r) => !conflictsWithDiet(r, 'non-vegetarian')));
+const masalaDosa = getRecipe('masala-dosa')!;
+check('South Indian preference matches Masala Dosa', matchesPreferredCuisine(masalaDosa, ['south-indian']));
+check('North Indian preference does not match Masala Dosa', !matchesPreferredCuisine(masalaDosa, ['north-indian']));
+check('Indian preference matches Paneer Bhurji', matchesPreferredCuisine(bhurji, ['indian']));
 
 console.log('\nShopping aggregation');
 const merged = aggregateMissingItems([

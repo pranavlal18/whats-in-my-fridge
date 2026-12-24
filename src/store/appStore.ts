@@ -310,9 +310,13 @@ export const useAppStore = create<AppState>()(
       clearShopping: () => set({ shopping: [] }),
 
       addNotification: (n) =>
-        set((s) => ({
-          notifications: [{ ...n, id: uid('notif'), createdAt: new Date().toISOString(), read: false }, ...s.notifications],
-        })),
+        set((s) =>
+          s.preferences.notificationsEnabled
+            ? {
+                notifications: [{ ...n, id: uid('notif'), createdAt: new Date().toISOString(), read: false }, ...s.notifications],
+              }
+            : s,
+        ),
 
       markNotificationRead: (id) =>
         set((s) => ({ notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) })),

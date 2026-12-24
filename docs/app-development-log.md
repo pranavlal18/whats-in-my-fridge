@@ -178,6 +178,33 @@ Verification after the polish: `npx tsc --noEmit` clean;
 `npm run verify:app` 43/43; `npm run verify:fridge` passed;
 domain verification passed for scenarios A–D. No Expo build/export was run.
 
+### App logic and placeholder pass
+
+- Strict calendar-date validation (`isValidDateString`, `datesOutOfOrder`) in
+  Add Ingredient and the ingredient detail sheet.
+- Scan saves now use each guessed category's default storage zone instead of
+  always using the fridge.
+- Recipe matching is quantity-aware for convertible mass/volume/count units
+  (for example g↔kg, ml↔litre↔tsp/tbsp/cup, pieces); incompatible units fall
+  back to presence.
+- Preferred cuisines now influence recommendation ranking and planner sorting.
+- Household size now sets default servings for new planner assignments and
+  recipe details.
+- Planner picker now respects diet/allergies through the shared filter.
+- Recipe details show optional ingredients separately from required missing items.
+- Notifications toggle now suppresses new in-app notifications, hides the Home
+  unread badge, and shows a paused banner in the notification centre.
+- Removed the unused `Placeholder` screen component and the unused planner
+  `RecipeCard` import.
+- Recipe imagery is image-ready: `Recipe.image` (local bundled asset) is
+  rendered by `FoodArt` in cards/details and planner thumbnails when present;
+  the hand-drawn `FoodPlate` remains the fallback until licensed photos are
+  added (see `assets/food/README.md`). No remote/hotlinked images were added.
+
+Verification after this pass: `npx tsc --noEmit` clean;
+`npm run verify:app` 55/55; `npx expo-doctor` 20/20. No Expo build/export
+was run and no physical-device test was performed.
+
 ## Next steps
 
 All planned stages (A-F) are complete. Remaining optional polish:

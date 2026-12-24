@@ -11,6 +11,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { TextField } from '@/components/ui/TextField';
+import { CATEGORY_META } from '@/adapters/inventoryAdapter';
 import { guessCategory } from '@/features/inventory/ingredientCatalog';
 import { UNITS } from '@/features/inventory/types';
 import { useAppStore } from '@/store/appStore';
@@ -118,12 +119,13 @@ export default function ScanIngredientScreen() {
   const saveAll = () => {
     const valid = (detected ?? []).filter((item) => item.name.trim().length > 0 && Number.parseFloat(item.quantity) > 0);
     for (const item of valid) {
+      const appCategory = guessCategory(item.name);
       addIngredient({
         name: item.name.trim(),
-        appCategory: guessCategory(item.name),
+        appCategory,
         quantity: Number.parseFloat(item.quantity),
         unit: item.unit,
-        zone: 'fridge',
+        zone: CATEGORY_META[appCategory].defaultZone,
       });
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

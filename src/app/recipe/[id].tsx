@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronLeft, Clock, Flame, Gauge, Heart, Lightbulb, Plus, ShoppingBasket, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Check, ChevronLeft, Clock, Flame, Gauge, Heart, Lightbulb, Plus, ShoppingBasket, Sparkles, Users, UtensilsCrossed } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Stepper } from '@/components/ui/Stepper';
-import { CATEGORY_META } from '@/adapters/inventoryAdapter';
+import { CATEGORY_META, normalizeIngredientName } from '@/adapters/inventoryAdapter';
 import { CATEGORY_ICONS } from '@/features/inventory/categoryIcons';
 import { formatQuantity, scaleQuantity } from '@/features/recipes/format';
 import { matchRecipe, recipeTotalMinutes } from '@/features/recipes/matching';
@@ -36,12 +36,16 @@ export default function RecipeDetailsScreen() {
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const addShoppingItems = useAppStore((s) => s.addShoppingItems);
   const addNotification = useAppStore((s) => s.addNotification);
+  const householdSize = useAppStore((s) => s.preferences.householdSize);
 
-  const [servings, setServings] = useState(recipe?.servings ?? 2);
+  const [servings, setServings] = useState(() => Math.min(8, Math.max(1, householdSize || recipe?.servings || 2)));
   const [tab, setTab] = useState<'ingredients' | 'steps' | 'tips'>('ingredients');
 
   const inventoryNames = useMemo(() => inventory.map((i) => i.name), [inventory]);
-  const match = useMemo(() => (recipe ? matchRecipe(recipe, inventoryNames) : null), [recipe, inventoryNames]);
+  const match = useMemo(
+    () => (recipe ? matchRecipe(recipe, inventoryNames, new Set<string>(), inventory) : null),
+    [inventory, inventoryNames, recipe],
+  );
 
   if (!recipe || !match) {
     return (
@@ -58,6 +62,13 @@ export default function RecipeDetailsScreen() {
 
   const tint = CATEGORY_META[recipe.tint].tint;
   const isFavorite = favorites.includes(recipe.id);
+  const inventoryNameSet = new Set(inventoryNames.map(normalizeIngredientName));
+  const optionalAvailable = recipe.ingredients.filter(
+    (ing) => ing.optional && inventoryNameSet.has(normalizeIngredientName(ing.name)),
+  );
+  const optionalMissing = recipe.ingredients.filter(
+    (ing) => ing.optional && !inventoryNameSet.has(normalizeIngredientName(ing.name)),
+  );
   const missingEntries = match.missing.map((ing) => ({
     name: ing.name,
     quantity: scaleQuantity(ing.quantity, recipe.servings, servings),
@@ -104,7 +115,7 @@ export default function RecipeDetailsScreen() {
     <Screen edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.heroWrap}>
-          <FoodArt tint={tint} icon={CATEGORY_ICONS[recipe.tint]} seed={recipe.id} height={280} rounded={0} />
+          <FoodArt tint={tint} icon={CATEGORY_ICONS[recipe.tint]} image={recipe.image} title={recipe.title} seed={recipe.id} height={280} rounded={0} />
           <View style={[styles.heroOverlay, { paddingTop: insets.top > 0 ? spacing.sm : spacing.md }]}>
             <Pressable
               onPress={() => router.back()}
@@ -234,6 +245,36 @@ export default function RecipeDetailsScreen() {
                 ))
               )}
             </View>
+
+            {optionalAvailable.length > 0 || optionalMissing.length > 0 ? (
+              <>
+                <Divider />
+                <View style={{ gap: spacing.sm }}>
+                  <View style={styles.groupLabel}>
+                    <Sparkles size={14} color={colors.textSecondary} />
+                    <AppText variant="captionMedium" color={colors.textSecondary}>
+                      Optional ({optionalAvailable.length + optionalMissing.length})
+                    </AppText>
+                  </View>
+                  {[...optionalAvailable, ...optionalMissing].map((ing) => {
+                    const available = inventoryNameSet.has(normalizeIngredientName(ing.name));
+                    return (
+                      <View key={ing.name} style={styles.ingRow}>
+                        <View style={[styles.ingDot, { backgroundColor: available ? colors.sageSoft : colors.surfaceMuted }]}>
+                          {available ? <Check size={11} color={colors.forest} /> : <Plus size={11} color={colors.textSecondary} />}
+                        </View>
+                        <AppText variant="small" color={available ? colors.text : colors.textSecondary} style={{ flex: 1 }}>
+                          {ing.name} (optional)
+                        </AppText>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          {formatQuantity(scaleQuantity(ing.quantity, recipe.servings, servings))} {ing.unit}
+                        </AppText>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
           </Card>
           ) : null}
 

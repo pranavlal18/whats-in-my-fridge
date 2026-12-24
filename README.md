@@ -96,13 +96,13 @@ The experience is designed especially for students, working professionals, famil
   - Breakfast, lunch, dinner, and snacks
   - Indian recipes
   - Healthy meals
-- Recipe matching based on the current inventory
-- Available and missing ingredient sections
-- Serving-size adjustment with proportional quantity scaling
+- Recipe matching based on the current inventory, including quantity checks for convertible mass/volume/count units
+- Available, missing, and optional ingredient sections
+- Serving-size adjustment with proportional quantity scaling; new recipes default to household size
 - Favourite recipes
 - Add missing ingredients directly to the shopping list
 - Step-by-step cooking mode with tips, progress, previous/next navigation, and step indicators
-- Dietary preferences and allergies are respected by recommendations
+- Dietary preferences, allergies, and preferred cuisines are respected by recommendations
 
 ### Meal planner
 
@@ -110,7 +110,8 @@ The experience is designed especially for students, working professionals, famil
 - Breakfast, lunch, dinner, and snacks slots
 - Previous/next week navigation
 - Assign, replace, view, and remove meals
-- Recipe picker with inventory match badges
+- Recipe picker with inventory match badges, filtered by diet/allergies and sorted by preferred cuisines
+- New assignments use the configured household size as servings
 - Clear-week action with confirmation
 - **Generate Shopping List** action that gathers missing ingredients and merges duplicates
 
@@ -155,7 +156,7 @@ The experience is designed especially for students, working professionals, famil
 - Household size
 - Metric/mixed units
 - System, light, and dark appearance
-- Notification toggle
+- Notification toggle (pauses new in-app notifications and hides the Home unread badge)
 - JSON backup through the native share sheet
 - Confirmed app-data reset
 
@@ -308,7 +309,7 @@ This usually means Expo Go’s downloaded bundle cache is incomplete or corrupte
 | `npm run android` | Start Expo for Android |
 | `npm run ios` | Start Expo for iOS |
 | `npm run web` | Start the web version |
-| `npm run verify:app` | Run 43 pure-logic application assertions |
+| `npm run verify:app` | Run 55 pure-logic application assertions |
 | `npm run verify:fridge` | Run the refrigerator verification script |
 | `npm run prepare:asset` | Prepare the fridge 3D asset |
 | `node scripts/build-brand-assets.mjs` | Regenerate logo, icon, favicon, and brand-board assets |
@@ -441,7 +442,7 @@ npx expo-doctor
 The current verification status includes:
 
 - TypeScript check passing
-- 43/43 pure-logic application assertions passing
+- 55/55 pure-logic application assertions passing
 - Expo Doctor reporting 20/20 checks passing
 - Android bundle export exercised successfully during development
 - iOS bundle export exercised successfully during development
@@ -455,8 +456,8 @@ Build output is intentionally excluded from Git through `.gitignore`.
 This repository is a working local prototype designed for exploration without a backend:
 
 - Recipe ratings, prices, and catalogue data are illustrative demo data.
-- Food photography is represented with hand-drawn vector plate artwork.
-- Ingredient scanning uses a clearly labelled simulated recognition flow.
+- Recipe cards/details are image-ready: a local licensed `Recipe.image` asset is used when supplied; until photos are bundled, the designed hand-drawn vector plate artwork is the fallback (see `assets/food/README.md`).
+- Ingredient scanning uses a clearly labelled simulated recognition flow with category-based default storage zones.
 - Expiry reminders use only user-entered dates and are not food-safety guidance.
 - The 3D scene can display only items that physically fit; the inventory list always retains the complete record.
 
