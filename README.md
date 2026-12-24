@@ -161,10 +161,13 @@ The experience is designed especially for students, working professionals, famil
 
 ### 3D refrigerator
 
-- Existing Milestone 3 refrigerator preview routed unchanged at `/fridge-3d`
-- Interactive 3D fridge scene built with React Three Fiber and Three.js
-- Inventory items are placed using the existing placement engine
-- Overflow and unplaced items remain available in the inventory list
+- Interactive 3D fridge at `/fridge-3d`, populated from the app's real fridge/freezer inventory
+- Built with React Three Fiber and Three.js
+- Items are placed using the existing deterministic placement engine
+- Camera inspections for shelves, doors, freezer, and vegetable drawer
+- Fake contact shadows ground each food item without enabling expensive shadow maps
+- Overflow, render-budget summaries, and pantry exclusions are surfaced in a scene notice instead of disappearing silently
+- Pantry items remain in the main inventory list; they are not drawn inside the refrigerator
 - Lazy loading keeps the standard inventory experience independent of the 3D layer
 
 ---
@@ -329,7 +332,7 @@ This usually means Expo Go’s downloaded bundle cache is incomplete or corrupte
 │   │   ├── (tabs)/             # Home, Fridge, Recipes, Plan, Shopping
 │   │   ├── ingredient/         # Add and scan ingredient flows
 │   │   ├── recipe/             # Recipe details and cooking mode
-│   │   ├── fridge-3d.tsx       # Mounts the protected 3D preview unchanged
+│   │   ├── fridge-3d.tsx       # App-inventory entry point for the 3D fridge
 │   │   ├── notifications.tsx
 │   │   ├── onboarding.tsx
 │   │   ├── settings.tsx
@@ -396,7 +399,7 @@ assets/3d/fridge/
 src/screens/Fridge3DPreviewScreen.tsx
 ```
 
-The mobile app imports and routes this experience without rewriting its geometry, models, placement engine, or inventory domain.
+The mobile app route supplies real fridge/freezer records to the existing scene. The standalone preview screen still defaults to demo scenarios when no records are supplied, and demo scenarios/debug controls are hidden in consumer mode. Geometry, food models, placement engine, and inventory domain remain in their original locations.
 
 ---
 

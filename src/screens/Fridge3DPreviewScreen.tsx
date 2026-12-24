@@ -12,7 +12,19 @@ import { DEMO_INVENTORY, type ScenarioKey } from '../domain/DemoInventory';
 import type { FridgePose } from '../components/fridge/FridgeModel';
 import type { IngredientRecord } from '../domain/types';
 
-type InspectionMode = 'freezer' | 'vegetable' | null;
+type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
+
+type Fridge3DPreviewScreenProps = {
+  /** When provided, the screen displays these records instead of demo data. */
+  recordsOverride?: IngredientRecord[];
+  /** Number of pantry records intentionally omitted from the physical fridge scene. */
+  pantryCount?: number;
+  /** Hides demo scenarios and the animation-debug panel. */
+  consumerMode?: boolean;
+  onRemoveRecord?: (id: string) => void;
+  onMoveRecord?: (id: string) => void;
+  onChangeVisualRecord?: (id: string) => void;
+};
 
 /**
  * Loads the 3D stack only when mounted (Metro inline requires), so the
@@ -53,9 +65,17 @@ const SCENARIOS: { key: ScenarioKey; label: string }[] = [
   { key: 'D', label: 'D · Repeated' },
 ];
 
-export function Fridge3DPreviewScreen() {
+export function Fridge3DPreviewScreen({
+  recordsOverride,
+  pantryCount = 0,
+  consumerMode = false,
+  onRemoveRecord,
+  onMoveRecord,
+  onChangeVisualRecord,
+}: Fridge3DPreviewScreenProps = {}) {
   const [scenario, setScenario] = useState<ScenarioKey>('A');
-  const [records, setRecords] = useState<IngredientRecord[]>(() => DEMO_INVENTORY.A());
+  const [demoRecords, setDemoRecords] = useState<IngredientRecord[]>(() => DEMO_INVENTORY.A());
+  const records = recordsOverride ?? demoRecords;
   const [tab, setTab] = useState<'3D' | 'List'>('3D');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pose, setPose] = useState<FridgePose>({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
@@ -71,13 +91,41 @@ export function Fridge3DPreviewScreen() {
   const selectedPlaced = selectedId ? result.placed.find((p) => p.recordId === selectedId) : undefined;
   const selectedUnplaced = selectedId ? result.unplaced.find((u) => u.recordId === selectedId) : undefined;
 
-  const inspectedCompartmentId = inspection === 'freezer' ? 'freezer' : inspection === 'vegetable' ? 'vegetable-drawer' : null;
-  const inspectedItems = inspectedCompartmentId
-    ? result.placed
-        .filter((p) => p.compartmentId === inspectedCompartmentId)
-        .map((p) => ({ placement: p, record: records.find((r) => r.id === p.recordId) }))
-        .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
-    : [];
+  const inspectedCompartmentIds =
+    inspection === 'freezer'
+      ? ['freezer']
+      : inspection === 'vegetable'
+        ? ['vegetable-drawer']
+        : inspection === 'shelves'
+          ? ['shelf-upper', 'shelf-middle', 'shelf-lower']
+          : inspection === 'doors'
+            ? COMPARTMENTS.filter((c) => c.parent === 'leftDoor' || c.parent === 'rightDoor').map((c) => c.id)
+            : [];
+  const inspectedItems =
+    inspectedCompartmentIds.length > 0
+      ? result.placed
+          .filter((p) => inspectedCompartmentIds.includes(p.compartmentId))
+          .map((p) => ({ placement: p, record: records.find((r) => r.id === p.recordId) }))
+          .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
+      : [];
+
+  // FoodLayer renders at most 10 items per compartment; surface anything it
+  // summarizes (plus engine overflow and pantry exclusions) instead of
+  // silently hiding it. Keep this cap in sync with FoodLayer.
+  const MAX_RENDERED_PER_COMPARTMENT = 10;
+  const placedPerCompartment = new Map<string, number>();
+  for (const item of result.placed) {
+    placedPerCompartment.set(item.compartmentId, (placedPerCompartment.get(item.compartmentId) ?? 0) + 1);
+  }
+  const renderHiddenCount = Array.from(placedPerCompartment.values()).reduce(
+    (sum, count) => sum + Math.max(0, count - MAX_RENDERED_PER_COMPARTMENT),
+    0,
+  );
+  const sceneNoticeParts: string[] = [];
+  if (renderHiddenCount > 0) sceneNoticeParts.push(`${renderHiddenCount} placed item${renderHiddenCount === 1 ? '' : 's'} summarized in the list`);
+  if (result.unplaced.length > 0) sceneNoticeParts.push(`${result.unplaced.length} could not fit`);
+  if (pantryCount > 0) sceneNoticeParts.push(`${pantryCount} pantry item${pantryCount === 1 ? '' : 's'} not shown in fridge`);
+  const sceneNotice = sceneNoticeParts.join(' · ');
 
   const selectIngredient = (id: string) => {
     const record = records.find((r) => r.id === id);
@@ -91,7 +139,7 @@ export function Fridge3DPreviewScreen() {
 
   const loadScenario = (key: ScenarioKey) => {
     setScenario(key);
-    setRecords(DEMO_INVENTORY[key]());
+    setDemoRecords(DEMO_INVENTORY[key]());
     setSelectedId(null);
     setInspection(null);
     poseBeforeInspection.current = null;
@@ -100,7 +148,12 @@ export function Fridge3DPreviewScreen() {
 
   const enterInspection = (mode: Exclude<InspectionMode, null>) => {
     poseBeforeInspection.current = pose;
-    setPose((p) => (mode === 'freezer' ? { ...p, freezer: true } : { ...p, vegetable: true }));
+    setPose((p) => {
+      if (mode === 'freezer') return { ...p, freezer: true };
+      if (mode === 'vegetable') return { ...p, vegetable: true };
+      if (mode === 'doors') return { ...p, leftDoor: 105, rightDoor: 105 };
+      return { ...p, leftDoor: 90, rightDoor: 90 };
+    });
     setInspection(mode);
   };
 
@@ -111,12 +164,20 @@ export function Fridge3DPreviewScreen() {
   };
 
   const removeRecord = (id: string) => {
-    setRecords((rs) => rs.filter((r) => r.id !== id));
+    if (consumerMode && onRemoveRecord) {
+      onRemoveRecord(id);
+    } else {
+      setDemoRecords((rs) => rs.filter((r) => r.id !== id));
+    }
     setSelectedId(null);
   };
 
   const moveRecord = (id: string) => {
-    setRecords((rs) =>
+    if (consumerMode && onMoveRecord) {
+      onMoveRecord(id);
+      return;
+    }
+    setDemoRecords((rs) =>
       rs.map((r) => {
         if (r.id !== id) return r;
         const compatible = COMPARTMENTS.filter((c) => c.supportedCategories === 'all' || c.supportedCategories.includes(r.category));
@@ -128,7 +189,11 @@ export function Fridge3DPreviewScreen() {
   };
 
   const changeVisual = (id: string) => {
-    setRecords((rs) =>
+    if (consumerMode && onChangeVisualRecord) {
+      onChangeVisualRecord(id);
+      return;
+    }
+    setDemoRecords((rs) =>
       rs.map((r) => {
         if (r.id !== id) return r;
         const options = Object.values(MODELS).filter((m) => m.category === r.category).map((m) => m.key);
@@ -141,28 +206,37 @@ export function Fridge3DPreviewScreen() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <SafeAreaView style={[styles.root, consumerMode && styles.rootConsumer]} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <Text style={styles.title}>What's in My Fridge</Text>
-          <Text style={styles.subtitle}>Milestone 3 · universal food representation</Text>
+          <Text style={[styles.title, consumerMode && styles.titleConsumer]}>What's in My Fridge</Text>
+          <Text style={styles.subtitle}>
+            {consumerMode ? `Your fridge · ${records.length} item${records.length === 1 ? '' : 's'}` : 'Milestone 3 · universal food representation'}
+          </Text>
         </View>
 
         <View style={styles.tabRow}>
           {(['3D', 'List'] as const).map((t) => (
-            <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabActive]} accessibilityRole="button">
-              <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t === '3D' ? '3D Fridge' : 'Inventory List'}</Text>
+            <Pressable
+              key={t}
+              onPress={() => setTab(t)}
+              style={[styles.tab, tab === t && (consumerMode ? styles.tabActiveConsumer : styles.tabActive)]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.tabText, tab === t && (consumerMode ? styles.tabTextActiveConsumer : styles.tabTextActive)]}>{t === '3D' ? '3D Fridge' : 'Inventory List'}</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={styles.scenarioRow}>
-          {SCENARIOS.map((s) => (
-            <Pressable key={s.key} onPress={() => loadScenario(s.key)} style={[styles.chip, scenario === s.key && styles.chipActive]} accessibilityRole="button">
-              <Text style={[styles.chipText, scenario === s.key && styles.chipTextActive]}>{s.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {!consumerMode ? (
+          <View style={styles.scenarioRow}>
+            {SCENARIOS.map((s) => (
+              <Pressable key={s.key} onPress={() => loadScenario(s.key)} style={[styles.chip, scenario === s.key && styles.chipActive]} accessibilityRole="button">
+                <Text style={[styles.chipText, scenario === s.key && styles.chipTextActive]}>{s.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
         <View style={styles.content}>
           {tab === '3D' ? (
@@ -188,15 +262,27 @@ export function Fridge3DPreviewScreen() {
                   </Pressable>
                 ) : (
                   <>
+                    <Pressable style={styles.inspectButton} onPress={() => enterInspection('shelves')} accessibilityRole="button">
+                      <Text style={styles.inspectText}>Shelves</Text>
+                    </Pressable>
+                    <Pressable style={styles.inspectButton} onPress={() => enterInspection('doors')} accessibilityRole="button">
+                      <Text style={styles.inspectText}>Doors</Text>
+                    </Pressable>
                     <Pressable style={styles.inspectButton} onPress={() => enterInspection('freezer')} accessibilityRole="button">
-                      <Text style={styles.inspectText}>Inspect Freezer</Text>
+                      <Text style={styles.inspectText}>Freezer</Text>
                     </Pressable>
                     <Pressable style={styles.inspectButton} onPress={() => enterInspection('vegetable')} accessibilityRole="button">
-                      <Text style={styles.inspectText}>Inspect Vegetable Drawer</Text>
+                      <Text style={styles.inspectText}>Veg Drawer</Text>
                     </Pressable>
                   </>
                 )}
               </View>
+
+              {sceneNotice ? (
+                <View style={styles.sceneNotice} pointerEvents="none">
+                  <Text style={styles.sceneNoticeText}>{sceneNotice}</Text>
+                </View>
+              ) : null}
 
               {inspection ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.labelStrip} contentContainerStyle={styles.labelStripContent}>
@@ -220,13 +306,17 @@ export function Fridge3DPreviewScreen() {
                 </ScrollView>
               ) : null}
 
-              <Pressable style={styles.debugToggle} onPress={() => setShowDebug((s) => !s)} accessibilityRole="button">
-                <Text style={styles.debugToggleText}>{showDebug ? '▾ Hide animation debug' : '▸ Animation debug'}</Text>
-              </Pressable>
-              {showDebug ? (
-                <View style={styles.debugPanel}>
-                  <FridgeControls pose={pose} onChange={setPose} onResetView={() => setResetSignal((s) => s + 1)} />
-                </View>
+              {!consumerMode ? (
+                <>
+                  <Pressable style={styles.debugToggle} onPress={() => setShowDebug((s) => !s)} accessibilityRole="button">
+                    <Text style={styles.debugToggleText}>{showDebug ? '▾ Hide animation debug' : '▸ Animation debug'}</Text>
+                  </Pressable>
+                  {showDebug ? (
+                    <View style={styles.debugPanel}>
+                      <FridgeControls pose={pose} onChange={setPose} onResetView={() => setResetSignal((s) => s + 1)} />
+                    </View>
+                  ) : null}
+                </>
               ) : null}
             </View>
           ) : (
@@ -250,14 +340,18 @@ export function Fridge3DPreviewScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#eceae6' },
+  rootConsumer: { backgroundColor: '#F8F8F2' },
   header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
   title: { fontSize: 18, fontWeight: '700', color: '#2c2a27' },
+  titleConsumer: { color: '#252A27' },
   subtitle: { fontSize: 12, color: '#6b675f' },
   tabRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 6 },
   tab: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#f4f2ee', borderWidth: StyleSheet.hairlineWidth, borderColor: '#c8c4bc' },
   tabActive: { backgroundColor: '#2c2a27' },
+  tabActiveConsumer: { backgroundColor: '#245C45', borderColor: '#245C45' },
   tabText: { fontSize: 12, fontWeight: '600', color: '#4a463f' },
   tabTextActive: { color: '#f7f5f1' },
+  tabTextActiveConsumer: { color: '#ffffff' },
   scenarioRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingVertical: 8, flexWrap: 'wrap' },
   chip: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14, backgroundColor: '#f4f2ee', borderWidth: StyleSheet.hairlineWidth, borderColor: '#c8c4bc' },
   chipActive: { backgroundColor: '#7a9a7e', borderColor: '#7a9a7e' },
@@ -265,9 +359,10 @@ const styles = StyleSheet.create({
   chipTextActive: { color: '#ffffff' },
   content: { flex: 1 },
   fill: { flex: 1 },
-  inspectRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
+  inspectRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
   inspectButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     paddingVertical: 8,
     borderRadius: 10,
     backgroundColor: '#f4f2ee',
@@ -276,12 +371,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   inspectText: { fontSize: 12, fontWeight: '600', color: '#333' },
-  inspectBack: { backgroundColor: '#2c2a27', borderColor: '#2c2a27' },
-  inspectBackText: { fontSize: 12, fontWeight: '600', color: '#f7f5f1' },
+  inspectBack: { flexBasis: '100%', backgroundColor: '#245C45', borderColor: '#245C45' },
+  inspectBackText: { fontSize: 12, fontWeight: '600', color: '#ffffff' },
+  sceneNotice: {
+    alignSelf: 'flex-start',
+    marginLeft: 16,
+    marginBottom: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(36,92,69,0.10)',
+  },
+  sceneNoticeText: { fontSize: 11, fontWeight: '600', color: '#245C45' },
   labelStrip: { flexGrow: 0, maxHeight: 44 },
   labelStripContent: { paddingHorizontal: 16, gap: 6, alignItems: 'center' },
   labelChip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#fbfaf7', borderWidth: StyleSheet.hairlineWidth, borderColor: '#c8c4bc' },
-  labelChipActive: { backgroundColor: '#3f6b8a', borderColor: '#3f6b8a' },
+  labelChipActive: { backgroundColor: '#245C45', borderColor: '#245C45' },
   labelChipText: { fontSize: 11, fontWeight: '600', color: '#3a3833' },
   labelChipTextActive: { color: '#fff' },
   labelEmpty: { fontSize: 11, color: '#6b675f', paddingVertical: 8 },

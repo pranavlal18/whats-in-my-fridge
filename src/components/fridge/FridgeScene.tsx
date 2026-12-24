@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PanResponder, PixelRatio, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import * as THREE from 'three';
 import { FridgeAsset, FridgePose, loadFridgeAsset } from './FridgeModel';
 import { FridgeLighting } from './FridgeLighting';
@@ -21,7 +21,7 @@ const PIVOT_CONFIG = {
 
 type PivotKey = keyof typeof PIVOT_CONFIG;
 
-export type InspectionMode = 'freezer' | 'vegetable' | null;
+export type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
 
 type InspectionView = { target: [number, number, number]; distance: number; azimuth: number; elevation: number };
 
@@ -29,6 +29,8 @@ type InspectionView = { target: [number, number, number]; distance: number; azim
 export const INSPECTION_VIEWS: Record<Exclude<InspectionMode, null>, InspectionView> = {
   freezer: { target: [0, 0.14, 0.2], distance: 1.05, azimuth: -24, elevation: 38 },
   vegetable: { target: [0, 0.39, 0.05], distance: 0.85, azimuth: -26, elevation: 32 },
+  shelves: { target: [0, 0.62, 0.02], distance: 1.18, azimuth: -28, elevation: 28 },
+  doors: { target: [0, 0.55, 0.18], distance: 1.08, azimuth: -20, elevation: 18 },
 };
 
 const DEFAULT_AZIMUTH = -28;
@@ -142,12 +144,16 @@ export function FridgeScene({
   );
 }
 
-/** Low-end Android defaults: render at device pixel ratio 1. */
+/**
+ * Adaptive resolution: phones keep the low-power DPR 1 target; larger
+ * screens (tablets/foldables) render sharper up to DPR 2.
+ */
 function LowPowerDefaults() {
   const setDpr = useThree((s) => s.setDpr);
+  const { width } = useWindowDimensions();
   useEffect(() => {
-    setDpr(1);
-  }, [setDpr]);
+    setDpr(width >= 700 ? Math.min(PixelRatio.get(), 2) : 1);
+  }, [setDpr, width]);
   return null;
 }
 

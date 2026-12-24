@@ -5,6 +5,8 @@
 export function FridgeLighting() {
   return (
     <>
+      {/* Hemisphere sky/ground bounce keeps shaded interior faces readable */}
+      <hemisphereLight color="#ffffff" groundColor="#b7c2b2" intensity={0.35} />
       {/* Soft ambient base so the white shell never goes black */}
       <ambientLight intensity={0.5} color="#fff4e8" />
       {/* Main key light, upper front-left */}

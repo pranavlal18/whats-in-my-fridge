@@ -37,7 +37,9 @@ export function resolveVisual(record: IngredientRecord): ResolvedVisual {
   const packageVolume = record.packageDimensions
     ? record.packageDimensions[0] * record.packageDimensions[1] * record.packageDimensions[2] * 0.55
     : undefined;
-  const volume = record.estimatedVolume ?? packageVolume ?? dimensions[0] * dimensions[1] * dimensions[2] * def.fillFactor;
+  // Keep volume unscaled here; the placement engine applies displayScale^3
+  // exactly once so dimensions, volume, and occupancy stay consistent.
+  const volume = record.estimatedVolume ?? packageVolume ?? def.dims[0] * def.dims[1] * def.dims[2] * def.fillFactor;
 
   return {
     modelKey: def.key,
@@ -62,13 +64,9 @@ export function quantityDisplayScale(quantity: number, unit: string): number {
   return 1.1;
 }
 
-/** Effective AABB dimensions after display scaling. */
+/** Effective AABB dimensions. resolveVisual already applies displayScale once. */
 export function scaledDimensions(visual: ResolvedVisual): Vec3 {
-  return [
-    visual.dimensions[0] * visual.displayScale,
-    visual.dimensions[1] * visual.displayScale,
-    visual.dimensions[2] * visual.displayScale,
-  ];
+  return [...visual.dimensions];
 }
 
 /** Human-readable summary used in the details sheet. */

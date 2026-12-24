@@ -156,6 +156,28 @@ descriptions of its screens.
   in-app `markPaths.ts` - from a single geometry source.
 - App config now points at the new icon set.
 
+### 3D integration and polish
+
+- Synced the newer refrigerator work from the original worktree into the app
+  (17 files, including `FoodLabel` and `BitmapFont`) and pushed it to `main`.
+- Connected `/fridge-3d` to the real Zustand inventory: fridge/freezer records
+  are adapted to the domain layer; pantry items stay in the main inventory and
+  are counted in a scene notice rather than drawn inside the fridge.
+- Consumer mode hides demo scenarios and the animation-debug panel, uses the
+  app palette, and writes remove/move/visual changes back to the app store.
+- Added camera inspections for shelves and doors in addition to freezer and
+  vegetable drawer, including item strips for the inspected compartments.
+- Added a scene notice for render-budget summaries, engine overflow, and
+  pantry exclusions.
+- Added cheap fake contact shadows under food items, a hemisphere fill light,
+  forest-green selection highlighting, and adaptive DPR for larger screens.
+- Fixed double application of quantity display scale in the visual resolver /
+  placement volume path.
+
+Verification after the polish: `npx tsc --noEmit` clean;
+`npm run verify:app` 43/43; `npm run verify:fridge` passed;
+domain verification passed for scenarios A–D. No Expo build/export was run.
+
 ## Next steps
 
 All planned stages (A-F) are complete. Remaining optional polish:

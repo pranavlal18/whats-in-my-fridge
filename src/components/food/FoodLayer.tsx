@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { CompartmentConfig, PlacedItem } from '../../domain/types';
 import { FoodHitbox, FoodModel } from './FoodModel';
 import { FoodLabel } from './FoodLabel';
-import { UNIT_EDGES } from './FoodAssets';
+import { CONTACT_SHADOW_MATERIAL, UNIT_DISC, UNIT_EDGES } from './FoodAssets';
 import { MODELS } from '../../domain/FoodRegistry';
 
 type FoodLayerProps = {
@@ -23,6 +23,12 @@ const PARENT_NODES: Record<string, string> = {
   vegetableDrawer: 'VegetableDrawerPivot',
   freezerDrawer: 'FreezerDrawerPivot',
 };
+
+/**
+ * Visual complexity budget: render at most this many items per compartment.
+ * The inventory list always shows everything.
+ */
+export const MAX_RENDERED_PER_COMPARTMENT = 10;
 
 /**
  * Projects placement records into the 3D scene.
@@ -55,9 +61,6 @@ export function FoodLayer({ placements, compartments, fridgeScene, onSelect, sel
 
   const byId = useMemo(() => new Map(compartments.map((c) => [c.id, c])), [compartments]);
 
-  // Visual complexity budget: render at most N items per compartment - the
-  // inventory list always shows everything.
-  const MAX_RENDERED_PER_COMPARTMENT = 10;
   const perCompartment = new Map<string, number>();
   const budgeted = placements.filter((item) => {
     const count = perCompartment.get(item.compartmentId) ?? 0;
@@ -146,6 +149,14 @@ function FoodItem({
         onSelect(item.recordId);
       }}
     >
+      <mesh
+        geometry={UNIT_DISC}
+        material={CONTACT_SHADOW_MATERIAL}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, -h / 2 + 0.0012, 0]}
+        scale={[w * 0.96, d * 0.96, 1]}
+        renderOrder={1}
+      />
       <FoodModel modelKey={item.modelKey} size={item.dimensions} />
       {MODELS[item.modelKey]?.labelable ? (
         <FoodLabel text={item.label} category={MODELS[item.modelKey].category} size={item.dimensions} />
@@ -153,7 +164,7 @@ function FoodItem({
       <FoodHitbox dimensions={item.dimensions} />
       {selected ? (
         <lineSegments geometry={UNIT_EDGES} scale={[w * 1.12 + 0.004, h * 1.12 + 0.004, d * 1.12 + 0.004]}>
-          <lineBasicMaterial color="#3f6b8a" transparent opacity={0.85} />
+          <lineBasicMaterial color="#245C45" transparent opacity={0.9} />
         </lineSegments>
       ) : null}
     </group>

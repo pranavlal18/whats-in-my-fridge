@@ -64,6 +64,8 @@ export type IngredientPatch = Partial<{
   quantity: number;
   unit: string;
   zone: StorageZone;
+  storageLocation: string;
+  visual: AppIngredient['visual'];
   purchaseDate: string | undefined;
   expiryDate: string | undefined;
   notes: string | undefined;
@@ -216,6 +218,9 @@ export const useAppStore = create<AppState>()(
               const visual = visualCategoryFor(next.appCategory, next.name);
               next.category = visual;
               next.visual = { ...next.visual, categoryModel: CATEGORY_MODELS[visual] };
+            }
+            if (patch.storageLocation && !patch.zone && !patch.appCategory) {
+              next.zone = patch.storageLocation === 'freezer' ? 'freezer' : 'fridge';
             }
             if (patch.appCategory || patch.zone) {
               next.storageLocation = compartmentFor(next.zone, next.appCategory);

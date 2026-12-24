@@ -21,6 +21,15 @@ export const UNIT_EDGES = new THREE.EdgesGeometry(UNIT_GEOMETRY.box);
 /** Shared unit plane for label decals. */
 export const UNIT_PLANE = new THREE.PlaneGeometry(1, 1);
 
+/** Shared disc used as a cheap fake contact shadow under placed food. */
+export const UNIT_DISC = new THREE.CircleGeometry(0.5, 20);
+export const CONTACT_SHADOW_MATERIAL = new THREE.MeshBasicMaterial({
+  color: '#22301f',
+  transparent: true,
+  opacity: 0.13,
+  depthWrite: false,
+});
+
 export type FoodShape = keyof typeof UNIT_GEOMETRY;
 
 type MaterialDef = THREE.MeshStandardMaterialParameters;
