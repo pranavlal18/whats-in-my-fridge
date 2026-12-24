@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pranavlal18.whatsinmyfridge",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/brand/favicon.png"
