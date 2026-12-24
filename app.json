@@ -16,7 +16,8 @@
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
         "monochromeImage": "./assets/brand/adaptive-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.pranavlal18.whatsinmyfridge"
     },
     "web": {
       "favicon": "./assets/brand/favicon.png"
@@ -24,7 +25,19 @@
     "plugins": [
       "expo-asset",
       "expo-router",
-      "expo-font"
-    ]
+      "expo-font",
+      "./plugins/withArm64Only.js"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b8aadfd2-8d6e-4096-96d3-bd4f4611c11c"
+      }
+    },
+    "owner": "pranavlal18"
   }
 }
