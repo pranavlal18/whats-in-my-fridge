@@ -75,6 +75,33 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
   }
 }
 
+/**
+ * Minimal expo-gl probe: creates a GL context and clears it once.
+ * If this step fails on a device, the problem is the native GL layer
+ * itself rather than the three.js scene content.
+ */
+function GlProbe({ onReady, onError }: { onReady: () => void; onError: (error: unknown) => void }) {
+  const done = useRef(false);
+  const { GLView } = require('expo-gl') as typeof import('expo-gl');
+  return (
+    <GLView
+      style={{ flex: 1 }}
+      onContextCreate={(gl) => {
+        if (done.current) return;
+        done.current = true;
+        try {
+          gl.clearColor(0.914, 0.906, 0.886, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.endFrameEXP();
+          onReady();
+        } catch (error) {
+          onError(error);
+        }
+      }}
+    />
+  );
+}
+
 const SCENARIOS: { key: ScenarioKey; label: string }[] = [
   { key: 'A', label: 'A · Normal' },
   { key: 'B', label: 'B · Unknown' },
@@ -94,6 +121,8 @@ export function Fridge3DPreviewScreen({
   const [demoRecords, setDemoRecords] = useState<IngredientRecord[]>(() => DEMO_INVENTORY.A());
   const records = recordsOverride ?? demoRecords;
   const [tab, setTab] = useState<'3D' | 'List'>('3D');
+  const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'failed'>('idle');
+  const [probeReady, setProbeReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pose, setPose] = useState<FridgePose>({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
   const [resetSignal, setResetSignal] = useState(0);
@@ -143,6 +172,16 @@ export function Fridge3DPreviewScreen({
   if (result.unplaced.length > 0) sceneNoticeParts.push(`${result.unplaced.length} could not fit`);
   if (pantryCount > 0) sceneNoticeParts.push(`${pantryCount} pantry item${pantryCount === 1 ? '' : 's'} not shown in fridge`);
   const sceneNotice = sceneNoticeParts.join(' · ');
+  const showSceneControls = sceneStage === 'scene';
+  const sceneFallback = (
+    <View style={styles.sceneFallback}>
+      <Text style={styles.sceneFallbackTitle}>The 3D view couldn&apos;t start on this device.</Text>
+      <Text style={styles.sceneFallbackText}>Your inventory is safe — open the list to browse everything.</Text>
+      <Pressable style={styles.sceneFallbackButton} onPress={() => setTab('List')} accessibilityRole="button">
+        <Text style={styles.sceneFallbackButtonText}>Open inventory list</Text>
+      </Pressable>
+    </View>
+  );
 
   const selectIngredient = (id: string) => {
     const record = records.find((r) => r.id === id);
@@ -258,32 +297,54 @@ export function Fridge3DPreviewScreen({
         <View style={styles.content}>
           {tab === '3D' ? (
             <View style={styles.fill}>
-              <SceneErrorBoundary
-                fallback={
-                  <View style={styles.sceneFallback}>
-                    <Text style={styles.sceneFallbackTitle}>The 3D view couldn&apos;t start on this device.</Text>
-                    <Text style={styles.sceneFallbackText}>Your inventory is safe — open the list to browse everything.</Text>
-                    <Pressable style={styles.sceneFallbackButton} onPress={() => setTab('List')} accessibilityRole="button">
-                      <Text style={styles.sceneFallbackButtonText}>Open inventory list</Text>
-                    </Pressable>
+              {sceneStage === 'idle' ? (
+                <View style={styles.sceneFallback}>
+                  <Text style={styles.sceneFallbackTitle}>3D refrigerator</Text>
+                  <Text style={styles.sceneFallbackText}>Tap below to start the graphics layer, then the full 3D scene.</Text>
+                  <Pressable
+                    style={styles.sceneFallbackButton}
+                    onPress={() => {
+                      setProbeReady(false);
+                      setSceneStage('probe');
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.sceneFallbackButtonText}>Launch 3D view</Text>
+                  </Pressable>
+                </View>
+              ) : sceneStage === 'failed' ? (
+                sceneFallback
+              ) : sceneStage === 'probe' ? (
+                <View style={styles.fill}>
+                  <GlProbe onReady={() => setProbeReady(true)} onError={() => setSceneStage('failed')} />
+                  <View style={styles.probeBar}>
+                    <Text style={styles.probeText}>{probeReady ? 'Graphics layer OK' : 'Testing graphics…'}</Text>
+                    {probeReady ? (
+                      <Pressable style={styles.probeButton} onPress={() => setSceneStage('scene')} accessibilityRole="button">
+                        <Text style={styles.probeButtonText}>Continue to 3D</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
-                }
-              >
-                <LazyFridgeScene
-                  pose={pose}
-                  resetSignal={resetSignal}
-                  placements={result.placed}
-                  onSelectIngredient={selectIngredient}
-                  inspection={inspection}
-                  selectedId={selectedId}
-                />
-              </SceneErrorBoundary>
-              {tooltip ? (
+                </View>
+              ) : (
+                <SceneErrorBoundary fallback={sceneFallback}>
+                  <LazyFridgeScene
+                    pose={pose}
+                    resetSignal={resetSignal}
+                    placements={result.placed}
+                    onSelectIngredient={selectIngredient}
+                    inspection={inspection}
+                    selectedId={selectedId}
+                  />
+                </SceneErrorBoundary>
+              )}
+              {showSceneControls && tooltip ? (
                 <View style={styles.tooltip} pointerEvents="none">
                   <Text style={styles.tooltipText}>{tooltip}</Text>
                 </View>
               ) : null}
 
+              {showSceneControls ? (
               <View style={styles.inspectRow}>
                 {inspection ? (
                   <Pressable style={[styles.inspectButton, styles.inspectBack]} onPress={exitInspection} accessibilityRole="button">
@@ -306,14 +367,15 @@ export function Fridge3DPreviewScreen({
                   </>
                 )}
               </View>
+              ) : null}
 
-              {sceneNotice ? (
+              {showSceneControls && sceneNotice ? (
                 <View style={styles.sceneNotice} pointerEvents="none">
                   <Text style={styles.sceneNoticeText}>{sceneNotice}</Text>
                 </View>
               ) : null}
 
-              {inspection ? (
+              {showSceneControls && inspection ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.labelStrip} contentContainerStyle={styles.labelStripContent}>
                   {inspectedItems.length === 0 ? (
                     <Text style={styles.labelEmpty}>Nothing placed in this compartment.</Text>
@@ -335,7 +397,7 @@ export function Fridge3DPreviewScreen({
                 </ScrollView>
               ) : null}
 
-              {!consumerMode ? (
+              {showSceneControls && !consumerMode ? (
                 <>
                   <Pressable style={styles.debugToggle} onPress={() => setShowDebug((s) => !s)} accessibilityRole="button">
                     <Text style={styles.debugToggleText}>{showDebug ? '▾ Hide animation debug' : '▸ Animation debug'}</Text>
@@ -405,6 +467,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#245C45',
   },
   sceneFallbackButtonText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
+  probeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#F8F8F2',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E8E8DD',
+  },
+  probeText: { fontSize: 12, fontWeight: '600', color: '#525a54' },
+  probeButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#245C45',
+  },
+  probeButtonText: { fontSize: 12, fontWeight: '600', color: '#ffffff' },
   inspectRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
   inspectButton: {
     flexGrow: 1,
