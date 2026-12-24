@@ -82,23 +82,36 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
  */
 function GlProbe({ onReady, onError }: { onReady: () => void; onError: (error: unknown) => void }) {
   const done = useRef(false);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const { GLView } = require('expo-gl') as typeof import('expo-gl');
   return (
-    <GLView
-      style={{ flex: 1 }}
-      onContextCreate={(gl) => {
-        if (done.current) return;
-        done.current = true;
-        try {
-          gl.clearColor(0.914, 0.906, 0.886, 1);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.endFrameEXP();
-          onReady();
-        } catch (error) {
-          onError(error);
-        }
+    <View
+      style={styles.fill}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width > 0 && height > 0) setSize({ width, height });
       }}
-    />
+    >
+      {size ? (
+        <GLView
+          style={{ width: size.width, height: size.height }}
+          msaaSamples={0}
+          onContextCreate={(gl) => {
+            if (done.current) return;
+            done.current = true;
+            try {
+              gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+              gl.clearColor(0.914, 0.906, 0.886, 1);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.endFrameEXP();
+              onReady();
+            } catch (error) {
+              onError(error);
+            }
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 
