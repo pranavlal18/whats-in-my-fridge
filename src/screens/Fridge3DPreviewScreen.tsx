@@ -1,5 +1,6 @@
-import { Component, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { FridgeControls } from '../components/fridge/FridgeControls';
@@ -13,6 +14,21 @@ import type { FridgePose } from '../components/fridge/FridgeModel';
 import type { IngredientRecord } from '../domain/types';
 
 type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
+
+/**
+ * expo-gl context creation segfaults on some OnePlus/OxygenOS builds
+ * (confirmed on OnePlus Nord 5: even a bare GLView probe exits the app).
+ * A native crash cannot be caught in JS, so never mount GL there.
+ */
+function isGlRiskyDevice(): boolean {
+  if (Platform.OS !== 'android') return false;
+  const brand = String(Platform.constants.Brand ?? '');
+  const manufacturer = String(Platform.constants.Manufacturer ?? '');
+  const model = String(Platform.constants.Model ?? '');
+  return /oneplus|nord/i.test(`${brand} ${manufacturer} ${model}`);
+}
+
+const GL_ATTEMPT_KEY = 'wimf-3d-gl-attempt-pending';
 
 type Fridge3DPreviewScreenProps = {
   /** When provided, the screen displays these records instead of demo data. */
@@ -134,7 +150,9 @@ export function Fridge3DPreviewScreen({
   const [demoRecords, setDemoRecords] = useState<IngredientRecord[]>(() => DEMO_INVENTORY.A());
   const records = recordsOverride ?? demoRecords;
   const [tab, setTab] = useState<'3D' | 'List'>('3D');
-  const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'failed'>('idle');
+  const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'failed'>(() =>
+    isGlRiskyDevice() ? 'failed' : 'idle',
+  );
   const [probeReady, setProbeReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pose, setPose] = useState<FridgePose>({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
@@ -144,6 +162,24 @@ export function Fridge3DPreviewScreen({
   const tooltipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inspection, setInspection] = useState<InspectionMode>(null);
   const poseBeforeInspection = useRef<FridgePose | null>(null);
+
+  // Crash-loop guard: if a previous launch died while the GL probe was
+  // pending, the native layer is unsafe on this device — go straight to
+  // the fallback instead of crashing again.
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(GL_ATTEMPT_KEY)
+      .then((value) => {
+        if (alive && value === '1') {
+          setSceneStage('failed');
+          void AsyncStorage.removeItem(GL_ATTEMPT_KEY).catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const result = useMemo(() => computePlacements(records), [records]);
   const selected = records.find((r) => r.id === selectedId) ?? null;
@@ -318,6 +354,7 @@ export function Fridge3DPreviewScreen({
                     style={styles.sceneFallbackButton}
                     onPress={() => {
                       setProbeReady(false);
+                      void AsyncStorage.setItem(GL_ATTEMPT_KEY, '1').catch(() => {});
                       setSceneStage('probe');
                     }}
                     accessibilityRole="button"
@@ -330,7 +367,13 @@ export function Fridge3DPreviewScreen({
               ) : sceneStage === 'probe' ? (
                 <View style={styles.fill}>
                   <SceneErrorBoundary fallback={sceneFallback}>
-                    <GlProbe onReady={() => setProbeReady(true)} onError={() => setSceneStage('failed')} />
+                    <GlProbe
+                      onReady={() => {
+                        setProbeReady(true);
+                        void AsyncStorage.removeItem(GL_ATTEMPT_KEY).catch(() => {});
+                      }}
+                      onError={() => setSceneStage('failed')}
+                    />
                   </SceneErrorBoundary>
                   <View style={styles.probeBar}>
                     <Text style={styles.probeText}>{probeReady ? 'Graphics layer OK' : 'Testing graphics…'}</Text>
