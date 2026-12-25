@@ -74,6 +74,18 @@ function LazyFridgeScene({
   );
 }
 
+/** WebView renderer for devices where native expo-gl crashes (e.g. OnePlus Nord 5). */
+function LazyWebViewScene(props: {
+  placements: import('../domain/types').PlacedItem[];
+  pose: FridgePose;
+  selectedId: string | null;
+  onSelectIngredient: (recordId: string) => void;
+  onError: (message: string) => void;
+}) {
+  const { FridgeWebViewScene } = require('../features/fridge3d-webview/FridgeWebViewScene') as typeof import('../features/fridge3d-webview/FridgeWebViewScene');
+  return <FridgeWebViewScene {...props} />;
+}
+
 /**
  * Catches render-time failures from the GL stack so a device-specific 3D
  * problem shows the inventory fallback instead of exiting the app.
@@ -150,9 +162,7 @@ export function Fridge3DPreviewScreen({
   const [demoRecords, setDemoRecords] = useState<IngredientRecord[]>(() => DEMO_INVENTORY.A());
   const records = recordsOverride ?? demoRecords;
   const [tab, setTab] = useState<'3D' | 'List'>('3D');
-  const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'failed'>(() =>
-    isGlRiskyDevice() ? 'failed' : 'idle',
-  );
+  const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'failed'>('idle');
   const [probeReady, setProbeReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pose, setPose] = useState<FridgePose>({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
@@ -353,6 +363,12 @@ export function Fridge3DPreviewScreen({
                   <Pressable
                     style={styles.sceneFallbackButton}
                     onPress={() => {
+                      if (isGlRiskyDevice()) {
+                        // Native GL creation segfaults on this device class;
+                        // go straight to the WebView renderer.
+                        setSceneStage('scene');
+                        return;
+                      }
                       setProbeReady(false);
                       void AsyncStorage.setItem(GL_ATTEMPT_KEY, '1').catch(() => {});
                       setSceneStage('probe');
@@ -386,14 +402,24 @@ export function Fridge3DPreviewScreen({
                 </View>
               ) : (
                 <SceneErrorBoundary fallback={sceneFallback}>
-                  <LazyFridgeScene
-                    pose={pose}
-                    resetSignal={resetSignal}
-                    placements={result.placed}
-                    onSelectIngredient={selectIngredient}
-                    inspection={inspection}
-                    selectedId={selectedId}
-                  />
+                  {isGlRiskyDevice() ? (
+                    <LazyWebViewScene
+                      placements={result.placed}
+                      pose={pose}
+                      selectedId={selectedId}
+                      onSelectIngredient={selectIngredient}
+                      onError={() => setSceneStage('failed')}
+                    />
+                  ) : (
+                    <LazyFridgeScene
+                      pose={pose}
+                      resetSignal={resetSignal}
+                      placements={result.placed}
+                      onSelectIngredient={selectIngredient}
+                      inspection={inspection}
+                      selectedId={selectedId}
+                    />
+                  )}
                 </SceneErrorBoundary>
               )}
               {showSceneControls && tooltip ? (

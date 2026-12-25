@@ -169,6 +169,7 @@ The experience is designed especially for students, working professionals, famil
 - Fake contact shadows ground each food item without enabling expensive shadow maps
 - Overflow, render-budget summaries, and pantry exclusions are surfaced in a scene notice instead of disappearing silently
 - Pantry items remain in the main inventory list; they are not drawn inside the refrigerator
+- On OnePlus Android devices where native expo-gl crashes during context creation, the same scene is rendered with three.js inside a WebView instead
 - Lazy loading keeps the standard inventory experience independent of the 3D layer
 
 ---

@@ -173,6 +173,13 @@ descriptions of its screens.
   forest-green selection highlighting, and adaptive DPR for larger screens.
 - Fixed double application of quantity display scale in the visual resolver /
   placement volume path.
+- Device safety: native expo-gl context creation segfaults on OnePlus Nord 5
+  (bare GLView probe exits even with measured size and MSAA off), which JS
+  cannot catch. OnePlus Android devices therefore use a WebView-hosted
+  three.js renderer (`webview/fridgeScene.ts`, bundled to
+  `assets/webview/fridge.html`) mirroring the same fridge, pivots, foods, and
+  labels; other devices keep the native renderer behind a staged GL probe and
+  a crash-loop guard that falls back to the inventory list.
 
 Verification after the polish: `npx tsc --noEmit` clean;
 `npm run verify:app` 43/43; `npm run verify:fridge` passed;
