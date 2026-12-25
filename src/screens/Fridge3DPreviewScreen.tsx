@@ -329,7 +329,9 @@ export function Fridge3DPreviewScreen({
                 sceneFallback
               ) : sceneStage === 'probe' ? (
                 <View style={styles.fill}>
-                  <GlProbe onReady={() => setProbeReady(true)} onError={() => setSceneStage('failed')} />
+                  <SceneErrorBoundary fallback={sceneFallback}>
+                    <GlProbe onReady={() => setProbeReady(true)} onError={() => setSceneStage('failed')} />
+                  </SceneErrorBoundary>
                   <View style={styles.probeBar}>
                     <Text style={styles.probeText}>{probeReady ? 'Graphics layer OK' : 'Testing graphics…'}</Text>
                     {probeReady ? (
