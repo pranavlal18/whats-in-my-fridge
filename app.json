@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.pranavlal18.whatsinmyfridge",
-      "versionCode": 5
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/brand/favicon.png"
@@ -27,7 +27,8 @@
       "expo-asset",
       "expo-router",
       "expo-font",
-      "./plugins/withArm64Only.js"
+      "./plugins/withArm64Only.js",
+      "./plugins/withExpoGlProguard.js"
     ],
     "extra": {
       "router": {

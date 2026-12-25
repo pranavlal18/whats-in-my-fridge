@@ -9,9 +9,16 @@ import fs from 'node:fs';
 const files = [
   'node_modules/@react-three/fiber/native/dist/react-three-fiber-native.cjs.dev.js',
   'node_modules/@react-three/fiber/native/dist/react-three-fiber-native.cjs.prod.js',
+  'node_modules/@react-three/fiber/native/dist/react-three-fiber-native.esm.js',
 ];
-const from = 'const [antialias, setAntialias] = React__namespace.useState(true);';
-const to = 'const [antialias, setAntialias] = React__namespace.useState(false);';
+const fromPatterns = [
+  'const [antialias, setAntialias] = React__namespace.useState(true);',
+  'const [antialias, setAntialias] = React.useState(true);',
+];
+const toPatterns = [
+  'const [antialias, setAntialias] = React__namespace.useState(false);',
+  'const [antialias, setAntialias] = React.useState(false);',
+];
 // The prop actually handed to GLView - force it to 0 regardless of state.
 const msaaFrom = 'msaaSamples: antialias ? 4 : 0,';
 const msaaTo = 'msaaSamples: 0,';
@@ -21,13 +28,15 @@ for (const file of files) {
   if (!fs.existsSync(file)) continue;
   let source = fs.readFileSync(file, 'utf8');
   const before = source;
-  if (source.includes(from)) source = source.replace(from, to);
+  for (let i = 0; i < fromPatterns.length; i++) {
+    if (source.includes(fromPatterns[i])) source = source.replace(fromPatterns[i], toPatterns[i]);
+  }
   if (source.includes(msaaFrom)) source = source.replace(msaaFrom, msaaTo);
   if (source !== before) {
     fs.writeFileSync(file, source);
     console.log(`[patch-fiber-msaa] patched ${file}`);
     patchedAny = true;
-  } else if (source.includes(to) && source.includes(msaaTo)) {
+  } else if (toPatterns.some((t) => source.includes(t)) && source.includes(msaaTo)) {
     console.log(`[patch-fiber-msaa] already patched ${file}`);
   } else {
     console.warn(`[patch-fiber-msaa] pattern not found in ${file} - fiber version changed?`);
