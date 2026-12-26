@@ -227,7 +227,7 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef<Record<PivotKey, number>>({
     leftDoor: -THREE.MathUtils.degToRad(15),
-    rightDoor: -THREE.MathUtils.degToRad(15) * -1,
+    rightDoor: THREE.MathUtils.degToRad(15),
     freezer: 0,
     vegetable: 0,
   });
@@ -440,6 +440,8 @@ function GestureOverlay({ apiRef, resetSignal, onTap }: { apiRef: React.RefObjec
   const prev = useRef({ dx: 0, dy: 0, pinch: null as number | null });
   const layout = useRef({ width: 0, height: 0 });
   const startPos = useRef({ x: 0, y: 0 });
+  const onTapRef = useRef(onTap);
+  onTapRef.current = onTap;
 
   useEffect(() => {
     apiRef.current?.reset();
@@ -474,11 +476,11 @@ function GestureOverlay({ apiRef, resetSignal, onTap }: { apiRef: React.RefObjec
           // A short, still press is a tap: raycast into the scene and select.
           if (Math.abs(gesture.dx) < 8 && Math.abs(gesture.dy) < 8 && layout.current.width > 0) {
             const recordId = apiRef.current?.pick(startPos.current.x, startPos.current.y, layout.current.width, layout.current.height);
-            if (recordId) onTap?.(recordId);
+            if (recordId) onTapRef.current?.(recordId);
           }
         },
       }),
-    [apiRef, onTap],
+    [apiRef],
   );
 
   return (

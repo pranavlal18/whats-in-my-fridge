@@ -51,7 +51,7 @@ export default function AddIngredientScreen() {
     if (!Number.isFinite(parsedQty) || parsedQty <= 0) nextErrors.quantity = 'Quantity must be a number greater than zero.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
-    if (!dateValid(purchaseDate) || !dateValid(expiryDate)) return;
+    if (!dateValid(purchaseDate) || !dateValid(expiryDate) || datesOutOfOrder(purchaseDate, expiryDate)) return;
 
     addIngredient({
       name: trimmed,

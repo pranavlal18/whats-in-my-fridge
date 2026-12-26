@@ -105,7 +105,9 @@ function GlProbe({ onReady, onError }: { onReady: () => void; onError: (error: u
       style={styles.fill}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
-        if (width > 0 && height > 0) setSize({ width, height });
+        if (width > 0 && height > 0) {
+          setSize((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
+        }
       }}
     >
       {size ? (
@@ -179,41 +181,57 @@ export function Fridge3DPreviewScreen({
     };
   }, []);
 
+  // Clean up tooltip timeout on unmount to avoid late setState calls.
+  useEffect(() => {
+    return () => {
+      if (tooltipTimer.current) clearTimeout(tooltipTimer.current);
+    };
+  }, []);
+
   const result = useMemo(() => computePlacements(records), [records]);
-  const selected = records.find((r) => r.id === selectedId) ?? null;
+  const recordsById = useMemo(() => new Map(records.map((r) => [r.id, r])), [records]);
+  const selected = selectedId ? (recordsById.get(selectedId) ?? null) : null;
   const selectedPlaced = selectedId ? result.placed.find((p) => p.recordId === selectedId) : undefined;
   const selectedUnplaced = selectedId ? result.unplaced.find((u) => u.recordId === selectedId) : undefined;
 
-  const inspectedCompartmentIds =
-    inspection === 'freezer'
-      ? ['freezer']
-      : inspection === 'vegetable'
-        ? ['vegetable-drawer']
-        : inspection === 'shelves'
-          ? ['shelf-upper', 'shelf-middle', 'shelf-lower']
-          : inspection === 'doors'
-            ? COMPARTMENTS.filter((c) => c.parent === 'leftDoor' || c.parent === 'rightDoor').map((c) => c.id)
-            : [];
-  const inspectedItems =
-    inspectedCompartmentIds.length > 0
-      ? result.placed
-          .filter((p) => inspectedCompartmentIds.includes(p.compartmentId))
-          .map((p) => ({ placement: p, record: records.find((r) => r.id === p.recordId) }))
-          .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
-      : [];
+  const inspectedCompartmentIds = useMemo(
+    () =>
+      inspection === 'freezer'
+        ? ['freezer']
+        : inspection === 'vegetable'
+          ? ['vegetable-drawer']
+          : inspection === 'shelves'
+            ? ['shelf-upper', 'shelf-middle', 'shelf-lower']
+            : inspection === 'doors'
+              ? COMPARTMENTS.filter((c) => c.parent === 'leftDoor' || c.parent === 'rightDoor').map((c) => c.id)
+              : [],
+    [inspection],
+  );
+  const inspectedItems = useMemo(
+    () =>
+      inspectedCompartmentIds.length > 0
+        ? result.placed
+            .filter((p) => inspectedCompartmentIds.includes(p.compartmentId))
+            .map((p) => ({ placement: p, record: recordsById.get(p.recordId) }))
+            .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
+        : [],
+    [inspectedCompartmentIds, result.placed, recordsById],
+  );
 
   // FoodLayer renders at most 14 items per compartment; surface anything it
   // summarizes (plus engine overflow and pantry exclusions) instead of
   // silently hiding it. Keep this cap in sync with FoodLayer.
   const MAX_RENDERED_PER_COMPARTMENT = 14;
-  const placedPerCompartment = new Map<string, number>();
-  for (const item of result.placed) {
-    placedPerCompartment.set(item.compartmentId, (placedPerCompartment.get(item.compartmentId) ?? 0) + 1);
-  }
-  const renderHiddenCount = Array.from(placedPerCompartment.values()).reduce(
-    (sum, count) => sum + Math.max(0, count - MAX_RENDERED_PER_COMPARTMENT),
-    0,
-  );
+  const renderHiddenCount = useMemo(() => {
+    const placedPerCompartment = new Map<string, number>();
+    for (const item of result.placed) {
+      placedPerCompartment.set(item.compartmentId, (placedPerCompartment.get(item.compartmentId) ?? 0) + 1);
+    }
+    return Array.from(placedPerCompartment.values()).reduce(
+      (sum, count) => sum + Math.max(0, count - MAX_RENDERED_PER_COMPARTMENT),
+      0,
+    );
+  }, [result.placed]);
   const sceneNoticeParts: string[] = [];
   if (renderHiddenCount > 0) sceneNoticeParts.push(`${renderHiddenCount} placed item${renderHiddenCount === 1 ? '' : 's'} summarized in the list`);
   if (result.unplaced.length > 0) sceneNoticeParts.push(`${result.unplaced.length} could not fit`);

@@ -213,6 +213,9 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           inventory: s.inventory.map((item) => {
             if (item.id !== id) return item;
+            if (patch.quantity !== undefined && (!Number.isFinite(patch.quantity) || patch.quantity <= 0)) {
+              return item;
+            }
             const next: AppIngredient = { ...item, ...patch, updatedAt: new Date().toISOString() };
             if (patch.appCategory || patch.name) {
               const visual = visualCategoryFor(next.appCategory, next.name);
@@ -231,12 +234,14 @@ export const useAppStore = create<AppState>()(
 
       removeIngredient: (id) => set((s) => ({ inventory: s.inventory.filter((i) => i.id !== id) })),
 
-      adjustQuantity: (id, delta) =>
+      adjustQuantity: (id, delta) => {
+        if (!Number.isFinite(delta) || delta === 0) return;
         set((s) => ({
           inventory: s.inventory
             .map((i) => (i.id === id ? { ...i, quantity: Math.round((i.quantity + delta) * 100) / 100, updatedAt: new Date().toISOString() } : i))
-            .filter((i) => i.quantity > 0),
-        })),
+            .filter((i) => i.quantity > 0.001),
+        }));
+      },
 
       toggleFavorite: (recipeId) =>
         set((s) => ({
@@ -266,7 +271,9 @@ export const useAppStore = create<AppState>()(
         set((s) => {
           const next = [...s.shopping];
           for (const incoming of items) {
-            const key = normalizeIngredientName(incoming.name);
+            const cleanName = incoming.name.trim();
+            if (!cleanName || !Number.isFinite(incoming.quantity) || incoming.quantity <= 0) continue;
+            const key = normalizeIngredientName(cleanName);
             const existingIndex = next.findIndex(
               (i) => !i.checked && normalizeIngredientName(i.name) === key && i.unit === incoming.unit,
             );
@@ -280,8 +287,8 @@ export const useAppStore = create<AppState>()(
             } else {
               next.push({
                 id: uid('shop'),
-                name: incoming.name,
-                quantity: incoming.quantity,
+                name: cleanName,
+                quantity: Math.round(incoming.quantity * 100) / 100,
                 unit: incoming.unit,
                 group: incoming.group ?? 'other',
                 checked: false,
@@ -344,7 +351,10 @@ export const useAppStore = create<AppState>()(
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState ?? {}) as Partial<AppState>;
         if (version < 2 && Array.isArray(state.inventory)) {
-          const remapped = state.inventory.map((item) => {
+          const valid = state.inventory.filter(
+            (item): item is AppIngredient => !!item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.storageLocation === 'string',
+          );
+          const remapped = valid.map((item) => {
             if (item.zone === 'fridge' && item.storageLocation === 'shelf-upper') {
               const target = compartmentFor(item.zone, item.appCategory, item.name);
               return target !== item.storageLocation ? { ...item, storageLocation: target } : item;

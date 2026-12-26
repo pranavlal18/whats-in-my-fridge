@@ -15,9 +15,21 @@ const NUTS = ['cashew', 'almond', 'peanut', 'walnut', 'pistachio', 'hazelnut'];
 const GLUTEN = ['wheat flour', 'bread', 'maida', 'pasta', 'noodles', 'rava', 'semolina', 'atta'];
 const SOY = ['soy', 'tofu'];
 
+const TERM_REGEX_CACHE = new Map<string, RegExp>();
+
+function termRegex(term: string): RegExp {
+  let re = TERM_REGEX_CACHE.get(term);
+  if (!re) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    re = new RegExp(`\\b${escaped}(?:s|es)?\\b`);
+    TERM_REGEX_CACHE.set(term, re);
+  }
+  return re;
+}
+
 function hits(name: string, terms: string[]): boolean {
   const n = normalizeIngredientName(name);
-  return terms.some((t) => n === t || n.includes(t));
+  return terms.some((t) => n === t || termRegex(t).test(n));
 }
 
 export type InventoryQuantity = { name: string; quantity: number; unit: string };
@@ -177,15 +189,12 @@ export function recipeTotalMinutes(recipe: Recipe): number {
   return recipe.prepMin + recipe.cookMin;
 }
 
-/** Match a recipe against the inventory. When quantities are supplied, convertible units must also meet the required amount. */
-export function matchRecipe(
+function matchRecipePrepared(
   recipe: Recipe,
-  inventoryNames: Iterable<string>,
-  soonNames: Set<string> = new Set(),
-  inventoryQuantities?: Iterable<InventoryQuantity>,
+  availableSet: Set<string>,
+  normalizedSoon: Set<string>,
+  totals: Map<string, QuantityTotals> | null,
 ): RecipeMatch {
-  const availableSet = new Set(Array.from(inventoryNames, normalizeIngredientName));
-  const totals = inventoryQuantities ? buildQuantityTotals(inventoryQuantities) : null;
   const required = recipe.ingredients.filter((i) => !i.optional);
   const isAvailable = (ingredient: Recipe['ingredients'][number]) => {
     if (!availableSet.has(normalizeIngredientName(ingredient.name))) return false;
@@ -193,7 +202,7 @@ export function matchRecipe(
   };
   const available = required.filter(isAvailable);
   const missing = required.filter((ingredient) => !isAvailable(ingredient));
-  const usesSoon = available.filter((i) => soonNames.has(normalizeIngredientName(i.name))).length;
+  const usesSoon = available.filter((i) => normalizedSoon.has(normalizeIngredientName(i.name))).length;
 
   return {
     available,
@@ -202,6 +211,19 @@ export function matchRecipe(
     missingCount: missing.length,
     usesSoon,
   };
+}
+
+/** Match a recipe against the inventory. When quantities are supplied, convertible units must also meet the required amount. */
+export function matchRecipe(
+  recipe: Recipe,
+  inventoryNames: Iterable<string>,
+  soonNames: Set<string> = new Set(),
+  inventoryQuantities?: Iterable<InventoryQuantity>,
+): RecipeMatch {
+  const availableSet = new Set(Array.from(inventoryNames, normalizeIngredientName));
+  const normalizedSoon = new Set(Array.from(soonNames, normalizeIngredientName));
+  const totals = inventoryQuantities ? buildQuantityTotals(inventoryQuantities) : null;
+  return matchRecipePrepared(recipe, availableSet, normalizedSoon, totals);
 }
 
 function dietFilterApplies(recipe: Recipe, filter: DietFilter): boolean {
@@ -242,7 +264,9 @@ export function filterRecipes(
   filters: RecipeFilters,
   opts: { diet: Diet | null; allergies: Allergy[]; inventoryNames: Iterable<string>; inventoryQuantities?: Iterable<InventoryQuantity> },
 ): Recipe[] {
-  const names = Array.from(opts.inventoryNames);
+  const availableSet = filters.onlyCookable ? new Set(Array.from(opts.inventoryNames, normalizeIngredientName)) : new Set<string>();
+  const totals = filters.onlyCookable && opts.inventoryQuantities ? buildQuantityTotals(opts.inventoryQuantities) : null;
+  const emptySoon = new Set<string>();
   const query = filters.search.trim().toLowerCase();
 
   return recipes.filter((recipe) => {
@@ -253,7 +277,7 @@ export function filterRecipes(
     if (filters.difficulty !== 'All' && recipe.difficulty !== filters.difficulty) return false;
     if (filters.mealType !== 'All' && !recipe.mealTypes.includes(filters.mealType)) return false;
     if (!timeFilterApplies(recipe, filters.time)) return false;
-    if (filters.onlyCookable && matchRecipe(recipe, names, new Set<string>(), opts.inventoryQuantities).missingCount > 0) return false;
+    if (filters.onlyCookable && matchRecipePrepared(recipe, availableSet, emptySoon, totals).missingCount > 0) return false;
     if (query.length > 0) {
       const haystack = [recipe.title, recipe.description, ...recipe.tags, ...recipe.ingredients.map((i) => i.name)]
         .join(' ')
@@ -277,11 +301,12 @@ export function recommendRecipes(
     inventoryQuantities?: Iterable<InventoryQuantity>;
   },
 ): Array<{ recipe: Recipe; match: RecipeMatch }> {
-  const names = Array.from(inventoryNames);
-  const soon = opts.soonNames ?? new Set<string>();
+  const availableSet = new Set(Array.from(inventoryNames, normalizeIngredientName));
+  const normalizedSoon = new Set(Array.from(opts.soonNames ?? [], normalizeIngredientName));
+  const totals = opts.inventoryQuantities ? buildQuantityTotals(opts.inventoryQuantities) : null;
   return recipes
     .filter((r) => !conflictsWithDiet(r, opts.diet) && !conflictsWithAllergies(r, opts.allergies))
-    .map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon, opts.inventoryQuantities) }))
+    .map((recipe) => ({ recipe, match: matchRecipePrepared(recipe, availableSet, normalizedSoon, totals) }))
     .sort(
       (a, b) =>
         a.match.missingCount - b.match.missingCount ||
@@ -323,10 +348,11 @@ export function groupRecipes(
   inventoryNames: Iterable<string>,
   opts: { diet: Diet | null; allergies: Allergy[]; soonNames?: Set<string>; inventoryQuantities?: Iterable<InventoryQuantity> },
 ): Array<{ key: RecipeGroupKey; recipes: Array<{ recipe: Recipe; match: RecipeMatch }> }> {
-  const names = Array.from(inventoryNames);
-  const soon = opts.soonNames ?? new Set<string>();
+  const availableSet = new Set(Array.from(inventoryNames, normalizeIngredientName));
+  const normalizedSoon = new Set(Array.from(opts.soonNames ?? [], normalizeIngredientName));
+  const totals = opts.inventoryQuantities ? buildQuantityTotals(opts.inventoryQuantities) : null;
   const eligible = recipes.filter((r) => !conflictsWithDiet(r, opts.diet) && !conflictsWithAllergies(r, opts.allergies));
-  const withMatch = eligible.map((recipe) => ({ recipe, match: matchRecipe(recipe, names, soon, opts.inventoryQuantities) }));
+  const withMatch = eligible.map((recipe) => ({ recipe, match: matchRecipePrepared(recipe, availableSet, normalizedSoon, totals) }));
 
   const groups: Array<{ key: RecipeGroupKey; items: Array<{ recipe: Recipe; match: RecipeMatch }> }> = [
     { key: 'allAvailable', items: withMatch.filter((x) => x.match.missingCount === 0) },

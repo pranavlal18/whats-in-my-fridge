@@ -91,19 +91,18 @@ export function FoodLayer({ placements, compartments, fridgeScene, onSelect, sel
 
   const byId = useMemo(() => new Map(compartments.map((c) => [c.id, c])), [compartments]);
 
-  const perCompartment = new Map<string, number>();
-  const budgeted = placements.filter((item) => {
-    const count = perCompartment.get(item.compartmentId) ?? 0;
-    if (count >= MAX_RENDERED_PER_COMPARTMENT) return false;
-    perCompartment.set(item.compartmentId, count + 1);
-    return true;
-  });
-
-  const grouped: Record<string, PlacedItem[]> = { fridge: [] };
-  for (const item of budgeted) {
-    const parent = byId.get(item.compartmentId)?.parent ?? 'fridge';
-    (grouped[parent] ??= []).push(item);
-  }
+  const grouped = useMemo(() => {
+    const perCompartment = new Map<string, number>();
+    const map: Record<string, PlacedItem[]> = { fridge: [] };
+    for (const item of placements) {
+      const count = perCompartment.get(item.compartmentId) ?? 0;
+      if (count >= MAX_RENDERED_PER_COMPARTMENT) continue;
+      perCompartment.set(item.compartmentId, count + 1);
+      const parent = byId.get(item.compartmentId)?.parent ?? 'fridge';
+      (map[parent] ??= []).push(item);
+    }
+    return map;
+  }, [placements, byId]);
 
   return (
     <>

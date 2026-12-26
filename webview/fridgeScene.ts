@@ -40,9 +40,9 @@ type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
 type InspectionView = { target: Vec3; distance: number; azimuth: number; elevation: number };
 type StateMessage = {
   type: 'state';
-  gltf: Record<string, unknown> & { buffers?: Array<{ uri?: string; byteLength?: number }> };
-  placements: PlacedItem[];
-  compartments: Compartment[];
+  gltf?: Record<string, unknown> & { buffers?: Array<{ uri?: string; byteLength?: number }> };
+  placements?: PlacedItem[];
+  compartments?: Compartment[];
   pose: Pose;
   selectedId: string | null;
   inspection?: InspectionMode;
@@ -665,19 +665,24 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   }
 });
 
+let lastCompartments: Compartment[] = [];
 let started = false;
 async function handleState(message: StateMessage) {
   poseTarget = message.pose;
   selectedId = message.selectedId;
+  if (message.compartments) lastCompartments = message.compartments;
   if (!started) {
+    if (!message.gltf) return;
     started = true;
     await loadFridge(message.gltf);
   }
   applyInspection(message.inspection ?? null);
-  const signature = JSON.stringify(message.placements);
-  if (signature !== placementsSignature) {
-    placementsSignature = signature;
-    buildFoods(message.placements, message.compartments);
+  if (message.placements) {
+    const signature = JSON.stringify(message.placements);
+    if (signature !== placementsSignature) {
+      placementsSignature = signature;
+      buildFoods(message.placements, lastCompartments);
+    }
   }
   applySelection();
   post({ type: 'ready' });
