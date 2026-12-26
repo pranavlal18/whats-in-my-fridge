@@ -38,6 +38,13 @@ const SPECS: SeedSpec[] = [
   { name: 'Curd', category: 'dairy', quantity: 500, unit: 'g', zone: 'fridge', expiresInDays: 4, purchasedDaysAgo: 1 },
   { name: 'Paneer', category: 'dairy', quantity: 200, unit: 'g', zone: 'fridge', expiresInDays: 3, purchasedDaysAgo: 1 },
   { name: 'Butter', category: 'dairy', quantity: 100, unit: 'g', zone: 'fridge', expiresInDays: 20, purchasedDaysAgo: 5 },
+  // Beverages & condiments (door racks)
+  { name: 'Orange juice', category: 'beverages', quantity: 1, unit: 'litre', zone: 'fridge', expiresInDays: 5, purchasedDaysAgo: 1 },
+  { name: 'Tomato ketchup', category: 'beverages', quantity: 1, unit: 'bottles', zone: 'fridge', expiresInDays: 60, purchasedDaysAgo: 10 },
+  // Freezer
+  { name: 'Frozen peas', category: 'other', quantity: 500, unit: 'g', zone: 'freezer', expiresInDays: 90, purchasedDaysAgo: 7 },
+  { name: 'Ice cream', category: 'other', quantity: 1, unit: 'tub', zone: 'freezer', expiresInDays: 60, purchasedDaysAgo: 4 },
+  { name: 'Frozen paratha', category: 'bakery', quantity: 1, unit: 'packets', zone: 'freezer', expiresInDays: 45, purchasedDaysAgo: 5 },
   // Other / staples
   { name: 'Eggs', category: 'other', quantity: 6, unit: 'pieces', zone: 'fridge', expiresInDays: 12, purchasedDaysAgo: 2 },
   { name: 'Rice', category: 'grains', quantity: 5, unit: 'kg', zone: 'pantry', purchasedDaysAgo: 20 },

@@ -223,7 +223,7 @@ export const useAppStore = create<AppState>()(
               next.zone = patch.storageLocation === 'freezer' ? 'freezer' : 'fridge';
             }
             if (patch.appCategory || patch.zone) {
-              next.storageLocation = compartmentFor(next.zone, next.appCategory);
+              next.storageLocation = compartmentFor(next.zone, next.appCategory, next.name);
             }
             return next;
           }),
@@ -340,7 +340,37 @@ export const useAppStore = create<AppState>()(
     {
       name: 'wimf-app-store',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
+      migrate: (persistedState: unknown, version: number) => {
+        const state = (persistedState ?? {}) as Partial<AppState>;
+        if (version < 2 && Array.isArray(state.inventory)) {
+          const remapped = state.inventory.map((item) => {
+            if (item.zone === 'fridge' && item.storageLocation === 'shelf-upper') {
+              const target = compartmentFor(item.zone, item.appCategory, item.name);
+              return target !== item.storageLocation ? { ...item, storageLocation: target } : item;
+            }
+            return item;
+          });
+          const hasFreezer = remapped.some((item) => item.zone === 'freezer');
+          const hasRightDoorItem = remapped.some((item) => item.storageLocation.startsWith('door-rack-right-'));
+          const extras: AppIngredient[] = [];
+          if (remapped.length > 0 && !hasFreezer) {
+            extras.push(
+              createAppIngredient({ name: 'Frozen peas', appCategory: 'other', quantity: 500, unit: 'g', zone: 'freezer', purchaseDate: addDaysIso(-7), expiryDate: addDaysIso(90) }),
+              createAppIngredient({ name: 'Ice cream', appCategory: 'other', quantity: 1, unit: 'tub', zone: 'freezer', purchaseDate: addDaysIso(-4), expiryDate: addDaysIso(60) }),
+              createAppIngredient({ name: 'Frozen paratha', appCategory: 'bakery', quantity: 1, unit: 'packets', zone: 'freezer', purchaseDate: addDaysIso(-5), expiryDate: addDaysIso(45) }),
+            );
+          }
+          if (remapped.length > 0 && !hasRightDoorItem) {
+            extras.push(
+              createAppIngredient({ name: 'Orange juice', appCategory: 'beverages', quantity: 1, unit: 'litre', zone: 'fridge', purchaseDate: addDaysIso(-1), expiryDate: addDaysIso(5) }),
+              createAppIngredient({ name: 'Tomato ketchup', appCategory: 'beverages', quantity: 1, unit: 'bottles', zone: 'fridge', purchaseDate: addDaysIso(-10), expiryDate: addDaysIso(60) }),
+            );
+          }
+          return { ...state, inventory: [...remapped, ...extras] };
+        }
+        return state;
+      },
     },
   ),
 );

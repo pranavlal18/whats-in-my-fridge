@@ -37,9 +37,10 @@ export const ZONE_LABELS: Record<StorageZone, string> = {
 
 /** Ingredient names that deserve a more specific visual than their category. */
 const VISUAL_OVERRIDES: Array<{ match: RegExp; visual: VisualCategory }> = [
+  { match: /\b(frozen|ice cream|kulfi|paratha|nugget)\b/i, visual: 'frozen' },
   { match: /\begg/i, visual: 'eggs' },
   { match: /\b(milk|curd|yogurt|butter|paneer|cheese|cream|ghee)\b/i, visual: 'dairy' },
-  { match: /\b(oil|sauce|juice|water)\b/i, visual: 'liquids' },
+  { match: /\b(oil|sauce|ketchup|juice|water|soda|coffee|tea|drink)\b/i, visual: 'liquids' },
 ];
 
 export function visualCategoryFor(appCategory: AppCategory, name = ''): VisualCategory {
@@ -50,8 +51,9 @@ export function visualCategoryFor(appCategory: AppCategory, name = ''): VisualCa
 }
 
 /** Preferred compartment for a zone/category pair (a wish - the engine decides placement). */
-export function compartmentFor(zone: StorageZone, appCategory: AppCategory): string {
+export function compartmentFor(zone: StorageZone, appCategory: AppCategory, name = ''): string {
   if (zone === 'freezer') return 'freezer';
+  const lower = name.toLowerCase();
   if (zone === 'pantry') {
     switch (appCategory) {
       case 'spices':
@@ -64,13 +66,18 @@ export function compartmentFor(zone: StorageZone, appCategory: AppCategory): str
         return 'shelf-middle';
     }
   }
+  if (appCategory === 'beverages' || /\b(sauce|ketchup|juice|water|soda|drink|oil)\b/.test(lower)) {
+    return /\b(sauce|ketchup)\b/.test(lower) ? 'door-rack-right-2' : 'door-rack-right-1';
+  }
+  if (appCategory === 'dairy') {
+    if (/\b(butter|cheese|paneer)\b/.test(lower)) return 'door-rack-left-1';
+    if (/\byogurt|yoghurt\b/.test(lower)) return 'door-rack-left-2';
+    return 'shelf-upper';
+  }
   switch (appCategory) {
     case 'vegetables':
     case 'fruits':
       return 'vegetable-drawer';
-    case 'dairy':
-    case 'beverages':
-      return 'shelf-upper';
     case 'leftovers':
     case 'bakery':
       return 'shelf-middle';
@@ -96,7 +103,7 @@ export function createAppIngredient(input: NewIngredientInput): AppIngredient {
     category: visualCategory,
     quantity: input.quantity,
     unit: input.unit,
-    storageLocation: compartmentFor(input.zone, input.appCategory),
+    storageLocation: compartmentFor(input.zone, input.appCategory, input.name),
     purchaseDate: input.purchaseDate,
     expiryDate: input.expiryDate,
     visual: {

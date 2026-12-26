@@ -52,7 +52,7 @@ export function FoodLabel({ text, category, size }: FoodLabelProps) {
   const height = width / aspect;
 
   return (
-    <mesh geometry={UNIT_PLANE} position={[0, -size[1] * 0.08, size[2] / 2 + 0.0008]} scale={[width, height, 1]}>
+    <mesh geometry={UNIT_PLANE} position={[0, -size[1] * 0.08, size[2] / 2 + 0.0014]} scale={[width, height, 1]} renderOrder={3}>
       <meshBasicMaterial map={texture} transparent depthWrite={false} />
     </mesh>
   );

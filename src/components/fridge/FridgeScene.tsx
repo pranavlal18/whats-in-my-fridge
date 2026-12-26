@@ -7,10 +7,11 @@ import { FridgeLighting } from './FridgeLighting';
 import { COMPARTMENTS } from '../../domain/Compartments';
 import type { CompartmentConfig, PlacedItem } from '../../domain/types';
 import { FoodLayer } from '../food/FoodLayer';
+import { getFloorShadowMaterial, UNIT_DISC } from '../food/FoodAssets';
 
 const OPEN_ANGLE = THREE.MathUtils.degToRad(105);
 const FREEZER_TRAVEL = 24.75;
-const VEGETABLE_TRAVEL = 18.75;
+const VEGETABLE_TRAVEL = 12.5;
 
 const PIVOT_CONFIG = {
   leftDoor: { name: 'LeftDoorPivot', kind: 'rotate' },
@@ -28,7 +29,7 @@ type InspectionView = { target: [number, number, number]; distance: number; azim
 /** Camera targets for compartment inspection (world units, drawer assumed open). */
 export const INSPECTION_VIEWS: Record<Exclude<InspectionMode, null>, InspectionView> = {
   freezer: { target: [0, 0.14, 0.2], distance: 1.05, azimuth: -24, elevation: 38 },
-  vegetable: { target: [0, 0.39, 0.05], distance: 0.85, azimuth: -26, elevation: 32 },
+  vegetable: { target: [0, 0.39, 0.035], distance: 0.82, azimuth: -24, elevation: 34 },
   shelves: { target: [0, 0.62, 0.02], distance: 1.18, azimuth: -28, elevation: 28 },
   doors: { target: [0, 0.55, 0.18], distance: 1.08, azimuth: -20, elevation: 18 },
 };
@@ -126,6 +127,14 @@ export function FridgeScene({
         <color attach="background" args={['#e9e7e2']} />
         <FridgeLighting />
         <primitive object={asset.scene} />
+        <mesh
+          geometry={UNIT_DISC}
+          material={getFloorShadowMaterial()}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.002, 0.04]}
+          scale={[0.88, 0.72, 1]}
+          renderOrder={-1}
+        />
         <PivotAnimator asset={asset} pose={pose} />
         <InspectionVisibility asset={asset} inspection={inspection} />
         {placements && placements.length > 0 ? (
@@ -158,33 +167,71 @@ function LowPowerDefaults() {
 }
 
 /**
- * While inspecting the freezer, the tall front panel hides the contents from
- * every usable camera angle, so it is hidden for the duration of the
- * inspection only - never in the normal view - and restored on exit.
+ * Smoothly fades the freezer front panel out during freezer inspection (and
+ * back in on exit) instead of abruptly popping it invisible on frame 0.
+ * Materials are cloned once so other exterior/silver meshes stay unaffected.
  */
 function InspectionVisibility({ asset, inspection }: { asset: FridgeAsset; inspection: InspectionMode }) {
-  useEffect(() => {
+  const invalidate = useThree((s) => s.invalidate);
+  const opacityRef = useRef(1);
+
+  const targets = useMemo(() => {
     const names = ['FreezerDrawerFront', 'FreezerDrawerHandle', 'FreezerDrawerMesh Front Inner'];
-    const objects = names
-      .map((name) => asset.scene.getObjectByName(name))
-      .filter((object): object is THREE.Object3D => !!object);
-    const inspecting = inspection === 'freezer';
-    objects.forEach((object) => {
-      object.visible = !inspecting;
-    });
-    return () => {
-      objects.forEach((object) => {
-        object.visible = true;
-      });
-    };
-  }, [asset, inspection]);
+    const result: Array<{ mesh: THREE.Mesh; mat: THREE.Material }> = [];
+    for (const name of names) {
+      const obj = asset.scene.getObjectByName(name) as THREE.Mesh | undefined;
+      if (!obj || !obj.isMesh) continue;
+      if (!obj.userData._clonedForFade && obj.material && !Array.isArray(obj.material)) {
+        const cloned = obj.material.clone();
+        cloned.transparent = true;
+        obj.material = cloned;
+        obj.userData._clonedForFade = true;
+      }
+      if (obj.material && !Array.isArray(obj.material)) {
+        result.push({ mesh: obj, mat: obj.material });
+      }
+    }
+    return result;
+  }, [asset]);
+
+  useFrame((_, delta) => {
+    const target = inspection === 'freezer' ? 0 : 1;
+    const step = Math.min(delta, 0.05);
+    let next = THREE.MathUtils.damp(opacityRef.current, target, 10, step);
+    const settled = Math.abs(next - target) < 0.01;
+    if (settled) next = target;
+    opacityRef.current = next;
+    for (const { mesh, mat } of targets) {
+      mat.opacity = next;
+      mat.depthWrite = next > 0.85;
+      mesh.visible = next > 0.02;
+    }
+    if (!settled) invalidate();
+  });
+
+  useEffect(() => {
+    invalidate();
+  }, [inspection, invalidate]);
+
   return null;
 }
 
-/** Damps each pivot toward its target pose; only requests frames while moving. */
+/**
+ * Damps each pivot toward its target pose with appliance-tuned curves:
+ * - Doors start slightly ajar (15°) and sweep open smoothly with a tiny
+ *   stagger between left and right so opening feels physical.
+ * - Drawers slide with a weighted rail glide.
+ * Requests frames only while moving (demand-safe).
+ */
 function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }) {
   const invalidate = useThree((s) => s.invalidate);
-  const progress = useRef<Record<PivotKey, number>>({ leftDoor: 0, rightDoor: 0, freezer: 0, vegetable: 0 });
+  const progress = useRef<Record<PivotKey, number>>({
+    leftDoor: -THREE.MathUtils.degToRad(15),
+    rightDoor: -THREE.MathUtils.degToRad(15) * -1,
+    freezer: 0,
+    vegetable: 0,
+  });
+  const elapsed = useRef(0);
   const frameDelta = useRef(1 / 60);
 
   const pivots = useMemo(() => {
@@ -199,7 +246,10 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
   const baseZ = useMemo(() => {
     const map: Partial<Record<PivotKey, number>> = {};
     (Object.keys(pivots) as PivotKey[]).forEach((key) => {
-      map[key] = pivots[key]!.position.z;
+      if (typeof pivots[key]!.userData.restPosZ !== 'number') {
+        pivots[key]!.userData.restPosZ = pivots[key]!.position.z;
+      }
+      map[key] = pivots[key]!.userData.restPosZ as number;
     });
     return map;
   }, [pivots]);
@@ -210,6 +260,11 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
       const pivot = pivots[key];
       if (!pivot) return;
       const config = PIVOT_CONFIG[key];
+      // Slight 70ms stagger on the right door for a natural welcome swing
+      if (key === 'rightDoor' && elapsed.current < 0.07) {
+        moving = true;
+        return;
+      }
       let target = 0;
       if (key === 'leftDoor') target = -THREE.MathUtils.degToRad(Math.min(Math.max(pose.leftDoor, 0), 105));
       else if (key === 'rightDoor') target = THREE.MathUtils.degToRad(Math.min(Math.max(pose.rightDoor, 0), 105));
@@ -217,7 +272,8 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
       else target = pose.vegetable ? VEGETABLE_TRAVEL : 0;
 
       const step = Math.min(frameDelta.current, 0.05);
-      let next = THREE.MathUtils.damp(progress.current[key], target, 7, step);
+      const lambda = config.kind === 'rotate' ? 4.8 : 6.5;
+      let next = THREE.MathUtils.damp(progress.current[key], target, lambda, step);
       if (Math.abs(next - target) < 0.002) next = target;
       progress.current[key] = next;
       if (config.kind === 'rotate') {
@@ -232,10 +288,11 @@ function PivotAnimator({ asset, pose }: { asset: FridgeAsset; pose: FridgePose }
 
   useFrame((_, delta) => {
     frameDelta.current = delta;
+    elapsed.current += Math.min(delta, 0.05);
     drivePivots();
   });
 
-  // Drive once immediately when the pose changes (demand mode may be idle).
+  // Kick animation immediately when the pose changes (demand mode may be idle).
   useEffect(() => {
     drivePivots();
     invalidate();

@@ -12,10 +12,13 @@ import fridgeGltf from '../../../assets/3d/fridge/fridge.gltf.json';
 // @ts-ignore - Metro asset require has no TS declaration for .html.
 const htmlModule = require('../../../assets/webview/fridge.html') as number;
 
+type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
+
 type FridgeWebViewSceneProps = {
   placements: PlacedItem[];
   pose: FridgePose;
   selectedId: string | null;
+  inspection?: InspectionMode;
   onSelectIngredient: (recordId: string) => void;
   onError?: (message: string) => void;
 };
@@ -25,7 +28,7 @@ type FridgeWebViewSceneProps = {
  * during context creation (e.g. OnePlus Nord 5). The scene graph, pivots,
  * and food models mirror the native renderer; Chromium provides WebGL.
  */
-export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngredient, onError }: FridgeWebViewSceneProps) {
+export function FridgeWebViewScene({ placements, pose, selectedId, inspection = null, onSelectIngredient, onError }: FridgeWebViewSceneProps) {
   const webViewRef = useRef<WebView>(null);
   const readyRef = useRef(false);
   const [html, setHtml] = useState<string | null>(null);
@@ -59,9 +62,10 @@ export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngre
         compartments: COMPARTMENTS,
         pose,
         selectedId,
+        inspection,
       }),
     );
-  }, [placements, pose, selectedId]);
+  }, [placements, pose, selectedId, inspection]);
 
   useEffect(() => {
     sendState();

@@ -29,10 +29,14 @@ export function computePlacements(records: IngredientRecord[], compartments: Com
   const placed: PlacedItem[] = [];
   const unplaced: UnplacedItem[] = [];
 
-  // Cluster like groceries: same category together, stable within it.
-  const sorted = [...records].sort((a, b) =>
-    a.category === b.category ? a.id.localeCompare(b.id) : a.category.localeCompare(b.category),
-  );
+  // Cluster like groceries, placing taller items first so shelves put them
+  // neatly toward the back instead of blocking shorter items in front.
+  const sorted = [...records].sort((a, b) => {
+    const hA = scaledDimensions(resolveVisual(a))[1];
+    const hB = scaledDimensions(resolveVisual(b))[1];
+    if (Math.abs(hB - hA) > 0.008) return hB - hA;
+    return a.category === b.category ? a.id.localeCompare(b.id) : a.category.localeCompare(b.category);
+  });
 
   for (const record of sorted) {
     const visual = resolveVisual(record);
@@ -93,6 +97,28 @@ export function computePlacements(records: IngredientRecord[], compartments: Com
     });
   }
 
+  // Center each compartment's placed group horizontally for a tidy, curated
+  // presentation (preserving relative spacing and staying inside bounds).
+  for (const comp of compartments) {
+    const group = placed.filter((p) => p.compartmentId === comp.id);
+    if (group.length === 0) continue;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const p of group) {
+      minX = Math.min(minX, p.position[0] - p.dimensions[0] / 2);
+      maxX = Math.max(maxX, p.position[0] + p.dimensions[0] / 2);
+    }
+    const desiredShift = comp.position[0] - (minX + maxX) / 2;
+    const leftRoom = minX - (comp.position[0] - comp.size[0] / 2);
+    const rightRoom = comp.position[0] + comp.size[0] / 2 - maxX;
+    const shift = Math.max(-leftRoom, Math.min(rightRoom, desiredShift));
+    if (Math.abs(shift) > 0.002) {
+      for (const p of group) {
+        p.position = [round(p.position[0] + shift), p.position[1], p.position[2]];
+      }
+    }
+  }
+
   const occupancy: CompartmentOccupancy[] = compartments.map((c) => {
     const space = spaces.get(c.id)!;
     return {
@@ -137,10 +163,12 @@ function findSpot(comp: CompartmentConfig, boxes: OccupiedBox[], dims: Vec3, see
   levels.sort((a, b) => a - b);
 
   const stepsZ = Math.max(0, Math.floor((maxZ - minZ) / STEP + 1e-9));
-  const phase = Math.abs(seed) % 3; // stagger rows so items never line up perfectly
+  const backToFront = comp.id.startsWith('shelf-');
+  const phase = backToFront ? 0 : Math.abs(seed) % 3; // shelves pack tall items neatly toward the back
   for (const y of levels) {
     for (let zi = 0; zi <= stepsZ; zi++) {
-      const z = maxZ - (((zi + phase) % (stepsZ + 1)) * STEP);
+      const offset = ((zi + phase) % (stepsZ + 1)) * STEP;
+      const z = backToFront ? minZ + offset : maxZ - offset;
       for (let x = minX; x <= maxX + 1e-9; x += STEP) {
         if (!collides(boxes, x, y, z, dims)) return [round(x), round(y), round(z)];
       }
