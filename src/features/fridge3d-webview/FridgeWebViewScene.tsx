@@ -12,22 +12,38 @@ import fridgeGltf from '../../../assets/3d/fridge/fridge.gltf.json';
 // @ts-ignore - Metro asset require has no TS declaration for .html.
 const htmlModule = require('../../../assets/webview/fridge.html') as number;
 
+type InspectionMode = 'freezer' | 'vegetable' | 'shelves' | 'doors' | null;
+
 type FridgeWebViewSceneProps = {
   placements: PlacedItem[];
   pose: FridgePose;
   selectedId: string | null;
+  inspection?: InspectionMode;
   onSelectIngredient: (recordId: string) => void;
   onError?: (message: string) => void;
 };
 
 /**
- * WebView-based 3D renderer used on devices where native expo-gl crashes
- * during context creation (e.g. OnePlus Nord 5). The scene graph, pivots,
- * and food models mirror the native renderer; Chromium provides WebGL.
+ * WebView-based 3D renderer used when native expo-gl fails.
+ * Sends the large fridge GLTF payload only once and only includes placements
+ * when they actually change, keeping tap/door/inspection messages tiny.
  */
-export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngredient, onError }: FridgeWebViewSceneProps) {
+export function FridgeWebViewScene({
+  placements,
+  pose,
+  selectedId,
+  inspection = null,
+  onSelectIngredient,
+  onError,
+}: FridgeWebViewSceneProps) {
   const webViewRef = useRef<WebView>(null);
   const readyRef = useRef(false);
+  const gltfSentRef = useRef(false);
+  const lastPlacementsSigRef = useRef<string | null>(null);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const onSelectRef = useRef(onSelectIngredient);
+  onSelectRef.current = onSelectIngredient;
   const [html, setHtml] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,28 +56,35 @@ export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngre
         const text = await FileSystem.readAsStringAsync(uri);
         if (alive) setHtml(text);
       } catch (error) {
-        if (alive) onError?.(error instanceof Error ? error.message : String(error));
+        if (alive) onErrorRef.current?.(error instanceof Error ? error.message : String(error));
       }
     })();
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sendState = useCallback(() => {
-    if (!readyRef.current) return;
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: 'state',
-        gltf: fridgeGltf,
-        placements,
-        compartments: COMPARTMENTS,
-        pose,
-        selectedId,
-      }),
-    );
-  }, [placements, pose, selectedId]);
+    if (!readyRef.current || !webViewRef.current) return;
+    const payload: Record<string, unknown> = {
+      type: 'state',
+      pose,
+      selectedId,
+      inspection,
+    };
+    if (!gltfSentRef.current) {
+      payload.gltf = fridgeGltf;
+      payload.compartments = COMPARTMENTS;
+      gltfSentRef.current = true;
+    }
+    const sig = JSON.stringify(placements);
+    if (sig !== lastPlacementsSigRef.current) {
+      payload.placements = placements;
+      payload.compartments = COMPARTMENTS;
+      lastPlacementsSigRef.current = sig;
+    }
+    webViewRef.current.postMessage(JSON.stringify(payload));
+  }, [placements, pose, selectedId, inspection]);
 
   useEffect(() => {
     sendState();
@@ -75,13 +98,18 @@ export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngre
       return;
     }
     if (!data) return;
-    if (data.type === 'webview-ready' || data.type === 'ready') {
+    if (data.type === 'webview-ready') {
+      // Fresh WebView load: ensure GLTF + full placements are sent.
       readyRef.current = true;
+      gltfSentRef.current = false;
+      lastPlacementsSigRef.current = null;
       sendState();
+    } else if (data.type === 'ready') {
+      readyRef.current = true;
     } else if (data.type === 'select' && data.id) {
-      onSelectIngredient(data.id);
+      onSelectRef.current(data.id);
     } else if (data.type === 'error') {
-      onError?.(data.message ?? 'WebView 3D scene failed');
+      onErrorRef.current?.(data.message ?? 'WebView 3D scene failed');
     }
   };
 
@@ -103,8 +131,8 @@ export function FridgeWebViewScene({ placements, pose, selectedId, onSelectIngre
       domStorageEnabled={false}
       originWhitelist={['*']}
       onMessage={handleMessage}
-      onError={(event: any) => onError?.(event.nativeEvent.description)}
-      onHttpError={(event: any) => onError?.(`HTTP ${event.nativeEvent.statusCode}`)}
+      onError={(event: any) => onErrorRef.current?.(event.nativeEvent.description)}
+      onHttpError={(event: any) => onErrorRef.current?.(`HTTP ${event.nativeEvent.statusCode}`)}
     />
   );
 }

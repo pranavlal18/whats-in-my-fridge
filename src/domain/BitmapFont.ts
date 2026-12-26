@@ -83,19 +83,31 @@ export function drawTextMask(text: string, maxChars = 12): TextMask {
 export type LabelStyle = { bg: string; accent: string; ink: string };
 
 /** Label palette per visual category (distinct, low-saturation). */
-export function labelStyleFor(category: VisualCategory): LabelStyle {
+export function labelStyleFor(category: VisualCategory, text = ''): LabelStyle {
+  const lower = text.toLowerCase();
+  if (/orange juice|juice/.test(lower)) return { bg: '#FFF3E0', accent: '#E87B16', ink: '#4A2506' };
+  if (/ketchup|sauce/.test(lower)) return { bg: '#FFF5F4', accent: '#B8261E', ink: '#42110E' };
+  if (/milk/.test(lower)) return { bg: '#EEF6FC', accent: '#2E6FA8', ink: '#142B40' };
+  if (/curd|dosa batter/.test(lower)) return { bg: '#EDF5F0', accent: '#245C45', ink: '#152E24' };
+  if (/butter/.test(lower)) return { bg: '#FFF9DF', accent: '#CFA020', ink: '#3B2C05' };
+  if (/paneer|cheese/.test(lower)) return { bg: '#F4F7FA', accent: '#4C7A9E', ink: '#192938' };
+  if (/ice cream/.test(lower)) return { bg: '#FDF1F4', accent: '#B24B6A', ink: '#3D1522' };
+  if (/frozen peas/.test(lower)) return { bg: '#EBF6F1', accent: '#247A59', ink: '#123326' };
+  if (/paratha/.test(lower)) return { bg: '#ECF4FA', accent: '#4783B0', ink: '#152D40' };
+  if (/oil/.test(lower)) return { bg: '#FBF5E4', accent: '#C6901C', ink: '#362705' };
+
   const styles: Record<VisualCategory, LabelStyle> = {
-    vegetables: { bg: '#D6E4C9', accent: '#6E8F58', ink: '#22301B' },
-    fruits: { bg: '#F2E3C0', accent: '#C69A3E', ink: '#33280F' },
-    seafood: { bg: '#F3CBC0', accent: '#C4705C', ink: '#33160F' },
-    meat: { bg: '#EEC4BE', accent: '#B85B4E', ink: '#33120E' },
-    dairy: { bg: '#DCE8F2', accent: '#6C8FA8', ink: '#16232E' },
-    eggs: { bg: '#F2EBD6', accent: '#C2A863', ink: '#2E2712' },
-    liquids: { bg: '#EADFC4', accent: '#A98A4C', ink: '#2B2310' },
-    packaged: { bg: '#E6E2D6', accent: '#9A917A', ink: '#29251B' },
-    leftovers: { bg: '#D9E6DE', accent: '#6E9480', ink: '#182A20' },
-    frozen: { bg: '#D8E8F0', accent: '#5E8FA6', ink: '#122630' },
-    general: { bg: '#E2E0DA', accent: '#8F8A7E', ink: '#26241F' },
+    vegetables: { bg: '#E8F2DF', accent: '#5A8542', ink: '#22301B' },
+    fruits: { bg: '#FBF1DA', accent: '#C6932E', ink: '#33280F' },
+    seafood: { bg: '#FAE3DD', accent: '#C46854', ink: '#33160F' },
+    meat: { bg: '#F7DFDC', accent: '#B85144', ink: '#33120E' },
+    dairy: { bg: '#EAF2FA', accent: '#5280A4', ink: '#16232E' },
+    eggs: { bg: '#F8F2E2', accent: '#BA9B4D', ink: '#2E2712' },
+    liquids: { bg: '#F5EBDA', accent: '#A6833C', ink: '#2B2310' },
+    packaged: { bg: '#F1EEE5', accent: '#8E846B', ink: '#29251B' },
+    leftovers: { bg: '#E7F1EB', accent: '#59846E', ink: '#182A20' },
+    frozen: { bg: '#E6F2F8', accent: '#4B82A1', ink: '#122630' },
+    general: { bg: '#EEEDE8', accent: '#7E796D', ink: '#26241F' },
   };
   return styles[category] ?? styles.general;
 }
@@ -108,30 +120,50 @@ function hexToRgb(hex: string): [number, number, number] {
 export type LabelImage = { width: number; height: number; data: Uint8Array };
 
 /**
- * Render a package label into RGBA pixels, ready for a THREE.DataTexture.
- * Rows are written bottom-up because DataTexture UVs start at the bottom.
+ * Render a branded-looking package label into RGBA pixels, ready for a
+ * THREE.DataTexture. Includes rounded card corners, header stripe, subtle
+ * footer band, and crisp centered text. Rows are bottom-up for DataTexture.
  */
 export function renderLabelRGBA(text: string, category: VisualCategory, scale = 3): LabelImage {
   const { width: maskW, height: maskH, mask } = drawTextMask(text);
-  const pad = 2;
-  const width = (maskW + pad * 2) * scale;
-  const height = (maskH + pad * 2 + 2) * scale; // + 2 font px for the accent bar
+  const padX = 3;
+  const padTop = 4; // accent bar (2) + breathing room (2)
+  const padBottom = 3; // breathing room (2) + footer rule (1)
+  const width = (maskW + padX * 2) * scale;
+  const height = (maskH + padTop + padBottom) * scale;
   const data = new Uint8Array(width * height * 4);
-  const style = labelStyleFor(category);
+  const style = labelStyleFor(category, text);
   const bg = hexToRgb(style.bg);
   const accent = hexToRgb(style.accent);
   const ink = hexToRgb(style.ink);
   const barHeight = 2 * scale;
+  const footerStart = height - scale;
+  const cornerR = Math.max(2, scale);
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const topDownY = height - 1 - y; // texture rows are bottom-up
       const i = (y * width + x) * 4;
+
+      // Softly mask out the 4 outer corners for a rounded sticker look
+      const cx = x < cornerR ? cornerR - x : x >= width - cornerR ? x - (width - 1 - cornerR) : 0;
+      const cy = topDownY < cornerR ? cornerR - topDownY : topDownY >= height - cornerR ? topDownY - (height - 1 - cornerR) : 0;
+      const outsideCorner = cx > 0 && cy > 0 && cx * cx + cy * cy > cornerR * cornerR;
+      if (outsideCorner) {
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 0;
+        continue;
+      }
+
       const inBar = topDownY < barHeight;
-      const mx = Math.floor(x / scale) - pad;
-      const my = Math.floor(topDownY / scale) - pad - 2;
+      const inFooter = topDownY >= footerStart;
+      const isBorder = x === 0 || x === width - 1 || topDownY === 0 || topDownY === height - 1;
+      const mx = Math.floor(x / scale) - padX;
+      const my = Math.floor(topDownY / scale) - padTop;
       const on = mx >= 0 && my >= 0 && mx < maskW && my < maskH && mask[my * maskW + mx] === 1;
-      const color = on ? ink : inBar ? accent : bg;
+      const color = on ? ink : inBar || inFooter || isBorder ? accent : bg;
       data[i] = color[0];
       data[i + 1] = color[1];
       data[i + 2] = color[2];

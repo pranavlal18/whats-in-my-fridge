@@ -9,20 +9,32 @@ import { UNIT_PLANE } from './FoodAssets';
  * DataTexture (no DOM canvas on native). Textures are cached by text+category
  * so repeated names share one small texture.
  */
+const MAX_CACHED_LABELS = 64;
 const textureCache = new Map<string, THREE.DataTexture>();
 
 function getLabelTexture(text: string, category: VisualCategory): THREE.DataTexture {
   const key = `${category}|${text}`;
-  let texture = textureCache.get(key);
-  if (!texture) {
-    const { width, height, data } = renderLabelRGBA(text, category);
-    texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
-    texture.needsUpdate = true;
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.LinearFilter;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    textureCache.set(key, texture);
+  const existing = textureCache.get(key);
+  if (existing) {
+    // Refresh insertion order for simple LRU eviction.
+    textureCache.delete(key);
+    textureCache.set(key, existing);
+    return existing;
   }
+  const { width, height, data } = renderLabelRGBA(text, category);
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  texture.needsUpdate = true;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  if (textureCache.size >= MAX_CACHED_LABELS) {
+    const oldestKey = textureCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      textureCache.get(oldestKey)?.dispose();
+      textureCache.delete(oldestKey);
+    }
+  }
+  textureCache.set(key, texture);
   return texture;
 }
 
@@ -52,7 +64,7 @@ export function FoodLabel({ text, category, size }: FoodLabelProps) {
   const height = width / aspect;
 
   return (
-    <mesh geometry={UNIT_PLANE} position={[0, -size[1] * 0.08, size[2] / 2 + 0.0008]} scale={[width, height, 1]}>
+    <mesh geometry={UNIT_PLANE} position={[0, -size[1] * 0.08, size[2] / 2 + 0.0014]} scale={[width, height, 1]} renderOrder={3}>
       <meshBasicMaterial map={texture} transparent depthWrite={false} />
     </mesh>
   );

@@ -66,6 +66,7 @@ function LazyWebViewScene(props: {
   placements: import('../domain/types').PlacedItem[];
   pose: FridgePose;
   selectedId: string | null;
+  inspection: InspectionMode;
   onSelectIngredient: (recordId: string) => void;
   onError: (message: string) => void;
 }) {
@@ -104,7 +105,9 @@ function GlProbe({ onReady, onError }: { onReady: () => void; onError: (error: u
       style={styles.fill}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
-        if (width > 0 && height > 0) setSize({ width, height });
+        if (width > 0 && height > 0) {
+          setSize((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
+        }
       }}
     >
       {size ? (
@@ -152,7 +155,7 @@ export function Fridge3DPreviewScreen({
   const [sceneStage, setSceneStage] = useState<'idle' | 'probe' | 'scene' | 'webview' | 'failed'>('idle');
   const [probeReady, setProbeReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pose, setPose] = useState<FridgePose>({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
+  const [pose, setPose] = useState<FridgePose>({ leftDoor: 105, rightDoor: 105, freezer: false, vegetable: false });
   const [resetSignal, setResetSignal] = useState(0);
   const [showDebug, setShowDebug] = useState(false);
   const [tooltip, setTooltip] = useState<string | null>(null);
@@ -178,41 +181,57 @@ export function Fridge3DPreviewScreen({
     };
   }, []);
 
+  // Clean up tooltip timeout on unmount to avoid late setState calls.
+  useEffect(() => {
+    return () => {
+      if (tooltipTimer.current) clearTimeout(tooltipTimer.current);
+    };
+  }, []);
+
   const result = useMemo(() => computePlacements(records), [records]);
-  const selected = records.find((r) => r.id === selectedId) ?? null;
+  const recordsById = useMemo(() => new Map(records.map((r) => [r.id, r])), [records]);
+  const selected = selectedId ? (recordsById.get(selectedId) ?? null) : null;
   const selectedPlaced = selectedId ? result.placed.find((p) => p.recordId === selectedId) : undefined;
   const selectedUnplaced = selectedId ? result.unplaced.find((u) => u.recordId === selectedId) : undefined;
 
-  const inspectedCompartmentIds =
-    inspection === 'freezer'
-      ? ['freezer']
-      : inspection === 'vegetable'
-        ? ['vegetable-drawer']
-        : inspection === 'shelves'
-          ? ['shelf-upper', 'shelf-middle', 'shelf-lower']
-          : inspection === 'doors'
-            ? COMPARTMENTS.filter((c) => c.parent === 'leftDoor' || c.parent === 'rightDoor').map((c) => c.id)
-            : [];
-  const inspectedItems =
-    inspectedCompartmentIds.length > 0
-      ? result.placed
-          .filter((p) => inspectedCompartmentIds.includes(p.compartmentId))
-          .map((p) => ({ placement: p, record: records.find((r) => r.id === p.recordId) }))
-          .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
-      : [];
+  const inspectedCompartmentIds = useMemo(
+    () =>
+      inspection === 'freezer'
+        ? ['freezer']
+        : inspection === 'vegetable'
+          ? ['vegetable-drawer']
+          : inspection === 'shelves'
+            ? ['shelf-upper', 'shelf-middle', 'shelf-lower']
+            : inspection === 'doors'
+              ? COMPARTMENTS.filter((c) => c.parent === 'leftDoor' || c.parent === 'rightDoor').map((c) => c.id)
+              : [],
+    [inspection],
+  );
+  const inspectedItems = useMemo(
+    () =>
+      inspectedCompartmentIds.length > 0
+        ? result.placed
+            .filter((p) => inspectedCompartmentIds.includes(p.compartmentId))
+            .map((p) => ({ placement: p, record: recordsById.get(p.recordId) }))
+            .filter((entry): entry is { placement: typeof entry.placement; record: IngredientRecord } => !!entry.record)
+        : [],
+    [inspectedCompartmentIds, result.placed, recordsById],
+  );
 
-  // FoodLayer renders at most 10 items per compartment; surface anything it
+  // FoodLayer renders at most 14 items per compartment; surface anything it
   // summarizes (plus engine overflow and pantry exclusions) instead of
   // silently hiding it. Keep this cap in sync with FoodLayer.
-  const MAX_RENDERED_PER_COMPARTMENT = 10;
-  const placedPerCompartment = new Map<string, number>();
-  for (const item of result.placed) {
-    placedPerCompartment.set(item.compartmentId, (placedPerCompartment.get(item.compartmentId) ?? 0) + 1);
-  }
-  const renderHiddenCount = Array.from(placedPerCompartment.values()).reduce(
-    (sum, count) => sum + Math.max(0, count - MAX_RENDERED_PER_COMPARTMENT),
-    0,
-  );
+  const MAX_RENDERED_PER_COMPARTMENT = 14;
+  const renderHiddenCount = useMemo(() => {
+    const placedPerCompartment = new Map<string, number>();
+    for (const item of result.placed) {
+      placedPerCompartment.set(item.compartmentId, (placedPerCompartment.get(item.compartmentId) ?? 0) + 1);
+    }
+    return Array.from(placedPerCompartment.values()).reduce(
+      (sum, count) => sum + Math.max(0, count - MAX_RENDERED_PER_COMPARTMENT),
+      0,
+    );
+  }, [result.placed]);
   const sceneNoticeParts: string[] = [];
   if (renderHiddenCount > 0) sceneNoticeParts.push(`${renderHiddenCount} placed item${renderHiddenCount === 1 ? '' : 's'} summarized in the list`);
   if (result.unplaced.length > 0) sceneNoticeParts.push(`${result.unplaced.length} could not fit`);
@@ -245,18 +264,28 @@ export function Fridge3DPreviewScreen({
     setSelectedId(null);
     setInspection(null);
     poseBeforeInspection.current = null;
-    setPose({ leftDoor: 60, rightDoor: 60, freezer: false, vegetable: false });
+    setPose({ leftDoor: 105, rightDoor: 105, freezer: false, vegetable: false });
   };
 
   const enterInspection = (mode: Exclude<InspectionMode, null>) => {
-    poseBeforeInspection.current = pose;
+    if (!poseBeforeInspection.current) poseBeforeInspection.current = pose;
     setPose((p) => {
-      if (mode === 'freezer') return { ...p, freezer: true };
-      if (mode === 'vegetable') return { ...p, vegetable: true };
-      if (mode === 'doors') return { ...p, leftDoor: 105, rightDoor: 105 };
-      return { ...p, leftDoor: 90, rightDoor: 90 };
+      if (mode === 'freezer') return { ...p, freezer: true, vegetable: false };
+      if (mode === 'vegetable') return { ...p, leftDoor: 105, rightDoor: 105, freezer: false, vegetable: true };
+      if (mode === 'doors') return { ...p, leftDoor: 105, rightDoor: 105, freezer: false, vegetable: false };
+      return { ...p, leftDoor: 105, rightDoor: 105, freezer: false, vegetable: false };
     });
     setInspection(mode);
+  };
+
+  const doorsOpen = pose.leftDoor > 20 || pose.rightDoor > 20;
+  const toggleDoors = () => {
+    setPose((p) => ({
+      ...p,
+      leftDoor: doorsOpen ? 0 : 105,
+      rightDoor: doorsOpen ? 0 : 105,
+      ...(doorsOpen ? { vegetable: false } : {}),
+    }));
   };
 
   const exitInspection = () => {
@@ -387,6 +416,7 @@ export function Fridge3DPreviewScreen({
                     placements={result.placed}
                     pose={pose}
                     selectedId={selectedId}
+                    inspection={inspection}
                     onSelectIngredient={selectIngredient}
                     onError={() => setSceneStage('failed')}
                   />
@@ -399,6 +429,7 @@ export function Fridge3DPreviewScreen({
                         placements={result.placed}
                         pose={pose}
                         selectedId={selectedId}
+                        inspection={inspection}
                         onSelectIngredient={selectIngredient}
                         onError={() => setSceneStage('failed')}
                       />
@@ -440,6 +471,9 @@ export function Fridge3DPreviewScreen({
                     </Pressable>
                     <Pressable style={styles.inspectButton} onPress={() => enterInspection('vegetable')} accessibilityRole="button">
                       <Text style={styles.inspectText}>Veg Drawer</Text>
+                    </Pressable>
+                    <Pressable style={[styles.inspectButton, styles.doorToggleButton]} onPress={toggleDoors} accessibilityRole="button">
+                      <Text style={styles.doorToggleText}>{doorsOpen ? 'Close Doors' : 'Open Doors'}</Text>
                     </Pressable>
                   </>
                 )}
@@ -577,6 +611,8 @@ const styles = StyleSheet.create({
   inspectText: { fontSize: 12, fontWeight: '600', color: '#333' },
   inspectBack: { flexBasis: '100%', backgroundColor: '#245C45', borderColor: '#245C45' },
   inspectBackText: { fontSize: 12, fontWeight: '600', color: '#ffffff' },
+  doorToggleButton: { flexBasis: '100%', backgroundColor: '#eef3ef', borderColor: '#b7cabd' },
+  doorToggleText: { fontSize: 12, fontWeight: '600', color: '#245C45' },
   sceneNotice: {
     alignSelf: 'flex-start',
     marginLeft: 16,
